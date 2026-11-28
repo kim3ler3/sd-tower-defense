@@ -374,7 +374,7 @@ app.innerHTML = `
         <p class="login-msg" id="login-msg" role="status"></p>
         <button class="btn-primary login-submit" id="login-submit" type="button">로그인</button>
       </div>
-      <div class="login-rewards"><b>클리어 보상</b> ACT I +10 · II +20 · III +30 · IV +40 · V +50 금전</div>
+      <div class="login-rewards"><b>클리어 보상</b> 노말 ACT I +10 ~ V +50 · 하드 +15 ~ +75 · 헬카우 반복 +1 금전</div>
     </div>
   </div>
 
@@ -595,6 +595,7 @@ function startRun(stage, meta = {}) {
   diffChip.className = `diff-chip ${currentMode === 'hellcow' ? 'hell' : stage.difficulty || 'normal'}`;
   document.getElementById('build-sheet').classList.remove('open');
   document.getElementById('tower-sheet').classList.remove('open');
+  document.getElementById('btn-quit').textContent = currentMode === 'hellcow' ? '헬카우 모드' : 'ACT 선택';
   document.getElementById('btn-speed').textContent = '1x';
   document.getElementById('btn-speed').classList.remove('on');
   document.getElementById('btn-speed').classList.remove('max');
@@ -1108,7 +1109,7 @@ function renderAccountBar() {
         <div class="ab-avatar">${I.user}</div>
         <div class="ab-txt">
           <b>로그인하면 ACT 클리어 시 금전이 쌓여요</b>
-          <small>ACT I +10 · II +20 · III +30 · IV +40 · V +50 금전</small>
+          <small>노말 +10~+50 · 하드 +15~+75 · 헬카우 반복 +1 금전</small>
         </div>
         <span class="ab-go">로그인</span>
       </button>`;
