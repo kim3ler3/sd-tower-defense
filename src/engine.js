@@ -255,7 +255,7 @@ export class Game {
 
       if (!frozen) {
         let sp = d.speed;
-        if (slowed) sp *= 1 - Math.min(0.75, e.slowFactor);
+        if (slowed) sp *= 1 - Math.min(0.85, e.slowFactor);
         e.dist += sp * dt;
       }
       const p = lanePoint(e.lane, e.dist);
@@ -298,23 +298,34 @@ export class Game {
 
   towerStats(tw) {
     const def = TOWERS[tw.type];
-    const st = def.levels[tw.level];
+    const base = def.levels[tw.level];
+    const evolved = !!tw.evolved && !!def.evolve;
+    const st = evolved ? { ...base, ...def.evolve.stats } : base;
+    const shots = st.shots || 1;
     return {
       def,
       st,
-      dps: st.dmg / st.interval,
+      shots,
+      evolved,
+      dps: (st.dmg * shots) / st.interval,
       splash: st.splash || def.splash || 0,
       magic: def.magic,
     };
   }
 
-  findTarget(tw, range) {
+  findTarget(tw, range, exclude = null) {
     let best = null;
     let bestScore = -Infinity;
+    let nearest = null;
+    let nearestDist = Infinity;
     for (const e of this.enemies) {
-      if (e.dead) continue;
+      if (e.dead || e === exclude) continue;
       const dist = Math.hypot(e.x - tw.x, e.y - tw.y);
       if (dist > range + e.r * 0.6) continue;
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearest = e;
+      }
       let score;
       if (tw.targeting === 'weak') score = -(e.hp + e.shield);
       else if (tw.targeting === 'strong') score = e.hp + e.shield;
@@ -324,7 +335,7 @@ export class Game {
         best = e;
       }
     }
-    return best;
+    return { best, nearest };
   }
 
   updateTowers(dt) {
@@ -333,7 +344,8 @@ export class Game {
       const { st } = this.towerStats(tw);
       tw.cd -= dt;
       if (tw.flash > 0) tw.flash -= dt;
-      const target = this.findTarget(tw, st.range);
+      const found = this.findTarget(tw, st.range);
+      const target = found.best;
       if (target) {
         tw.angle = Math.atan2(target.y - (tw.y - 12), target.x - tw.x);
       }
@@ -346,36 +358,48 @@ export class Game {
   }
 
   fireTower(tw, st, target) {
-    const { def, splash, magic } = this.towerStats(tw);
+    const { def, splash, magic, shots, evolved } = this.towerStats(tw);
     const speed = PROJECTILE_SPEED[def.proj] || 400;
-    const sx = tw.x + Math.cos(tw.angle) * 12;
-    const sy = tw.y - 14 + Math.sin(tw.angle) * 8;
-    const d = Math.hypot(target.x - sx, target.y - sy);
-    const p = {
-      kind: def.proj,
-      x: sx,
-      y: sy,
-      tx: target.x,
-      ty: target.y,
-      targetId: target.id,
-      speed,
-      dmg: st.dmg,
-      magic,
-      splash,
-      slow: st.slow || 0,
-      slowDur: st.slowDur || 0,
-      color: def.color,
-      dark: def.accent,
-      total: d,
-      travelled: 0,
-      angle: Math.atan2(target.y - sy, target.x - sx),
-      spin: 0,
-    };
-    this.projectiles.push(p);
-    if (def.proj === 'star') {
-      this.beams.push({ x1: sx, y1: sy, x2: target.x, y2: target.y, life: 0.16, maxLife: 0.16, color: '255,236,160' });
+    const baseAngle = Math.atan2(target.y - (tw.y - 12), target.x - tw.x);
+    // 진화한 궁수·저격수는 2발: 두 번째 탄환은 사거리 안의 가장 가까운 다른 적을 노린다.
+    let second = target;
+    if (shots > 1) {
+      const { nearest } = this.findTarget(tw, st.range, target);
+      if (nearest) second = nearest;
     }
-    this.burst(sx, sy, def.color, 3, 40);
+    for (let k = 0; k < shots; k += 1) {
+      const aim = k === 0 ? target : second;
+      const spread = (k - (shots - 1) / 2) * 6;
+      const sx = tw.x + Math.cos(baseAngle) * 12 + Math.cos(baseAngle + Math.PI / 2) * spread;
+      const sy = tw.y - 14 + Math.sin(baseAngle) * 8 + Math.sin(baseAngle + Math.PI / 2) * spread;
+      const d = Math.hypot(aim.x - sx, aim.y - sy);
+      const p = {
+        kind: def.proj,
+        x: sx,
+        y: sy,
+        tx: aim.x,
+        ty: aim.y,
+        targetId: aim.id,
+        speed,
+        dmg: st.dmg,
+        magic,
+        splash,
+        slow: st.slow || 0,
+        slowDur: st.slowDur || 0,
+        evolved,
+        color: def.color,
+        dark: def.accent,
+        total: d,
+        travelled: 0,
+        angle: Math.atan2(aim.y - sy, aim.x - sx),
+        spin: 0,
+      };
+      this.projectiles.push(p);
+      if (def.proj === 'star') {
+        this.beams.push({ x1: sx, y1: sy, x2: aim.x, y2: aim.y, life: 0.16, maxLife: 0.16, color: '255,236,160' });
+      }
+      this.burst(sx, sy, def.color, shots > 1 ? 2 : 3, 40);
+    }
   }
 
   updateProjectiles(dt) {
@@ -574,6 +598,8 @@ export class Game {
       y: slot.y,
       type,
       level: 0,
+      evolved: false,
+      evolveAt: 0,
       cd: 0.25,
       invested: def.cost,
       targeting: 'first',
@@ -606,6 +632,46 @@ export class Game {
     this.rings.push({ x: tw.x, y: tw.y, r: 4, maxR: 40, life: 0.5, maxLife: 0.5, color: '#ffd166', width: 5 });
     this.burst(tw.x, tw.y - 10, '#ffe08a', 16, 120);
     this.toast(`${def.name} Lv.${tw.level + 1} 강화!`, '#c98a1a');
+    return true;
+  }
+
+  // ---------- 진화 (3강 이후 한 번) ----------
+  maxLevel(tw) {
+    return TOWERS[tw.type].levels.length - 1;
+  }
+
+  canEvolve(slotIdx) {
+    const tw = this.towers[slotIdx];
+    if (!tw || tw.evolved) return false;
+    return tw.level >= this.maxLevel(tw);
+  }
+
+  evolveCost(slotIdx) {
+    const tw = this.towers[slotIdx];
+    if (!tw) return 0;
+    return TOWERS[tw.type].evolve.cost;
+  }
+
+  evolveTower(slotIdx) {
+    const tw = this.towers[slotIdx];
+    if (!tw) return false;
+    const def = TOWERS[tw.type];
+    if (tw.evolved || tw.level < this.maxLevel(tw) || !def.evolve) return false;
+    const cost = def.evolve.cost;
+    if (this.gold < cost) {
+      this.toast('골드가 부족해요!', '#e2685f');
+      return false;
+    }
+    this.gold -= cost;
+    this.stats.spent += cost;
+    tw.invested += cost;
+    tw.evolved = true;
+    tw.evolveAt = this.time;
+    this.rings.push({ x: tw.x, y: tw.y, r: 6, maxR: 74, life: 0.85, maxLife: 0.85, color: '#ffd166', width: 6 });
+    this.rings.push({ x: tw.x, y: tw.y, r: 3, maxR: 46, life: 0.6, maxLife: 0.6, color: '#fff6cf', width: 4 });
+    this.burst(tw.x, tw.y - 8, '#ffe08a', 26, 160);
+    this.burst(tw.x, tw.y - 8, def.color, 16, 120);
+    this.toast(`${def.name} 진화! ${def.evolve.effect}`, '#b9791a');
     return true;
   }
 

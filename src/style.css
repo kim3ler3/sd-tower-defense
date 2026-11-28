@@ -753,6 +753,13 @@ p {
   color: #7a5210;
 }
 
+.speed-btn.max {
+  background: linear-gradient(180deg, #ffc98a, #ff9f5a);
+  border-color: #dd7f34;
+  color: #fff8ee;
+  box-shadow: 0 3px 0 #c96b22, 0 0 0 3px rgba(255, 170, 90, 0.28);
+}
+
 .mini-btn {
   width: 52px;
   height: 52px;
@@ -898,6 +905,77 @@ p {
   display: flex;
   gap: 6px;
   flex: 1;
+}
+
+/* 진화 행 (3강 이후 표시) */
+.ts-evo {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(90deg, #fff6d8, #ffe9b8);
+  border: 2px solid #f0cf7a;
+  border-radius: 14px;
+  padding: 5px 6px 5px 10px;
+}
+
+.ts-evo.show {
+  display: flex;
+}
+
+.ts-evo.done {
+  background: linear-gradient(90deg, #f4ecff, #e9dcff);
+  border-color: #cdb8f0;
+}
+
+.ts-evo-txt {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.ts-evo-txt b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #a9700f;
+}
+
+.ts-evo.done .ts-evo-txt b {
+  color: #7a5bb5;
+}
+
+.ts-evo-txt span {
+  display: block;
+  font-size: 10.5px;
+  color: #9a7a4e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.evo-btn {
+  flex: none;
+  min-width: 88px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffe487, #ffc44d);
+  border: 2px solid #e8ae32;
+  box-shadow: 0 3px 0 #cf9526;
+  color: #6d4a0c;
+  font-size: 13px;
+  padding: 0 8px;
+}
+
+.evo-btn:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.evo-btn:disabled {
+  background: #f1e8d8;
+  border-color: #ddd0bd;
+  box-shadow: none;
+  color: #a99a88;
 }
 
 .ts-actions button {
@@ -1120,6 +1198,22 @@ p {
   border: 2px solid rgba(140, 115, 95, 0.12);
   border-radius: 18px;
   padding: 10px 12px;
+}
+
+.dex-evo {
+  margin: 4px 0 0 !important;
+  font-size: 10.5px !important;
+  color: #9a7a4e !important;
+  background: #fff8e6;
+  border-radius: 10px;
+  padding: 4px 7px;
+  line-height: 1.35 !important;
+}
+
+.dex-evo b {
+  color: #c08a1e;
+  font-weight: 400;
+  margin-right: 3px;
 }
 
 .dex-row img {

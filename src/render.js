@@ -748,26 +748,84 @@ function drawTower(ctx, tw, t, selected) {
   const def = TOWERS[tw.type];
   ctx.save();
   ctx.translate(tw.x, tw.y);
+  if (tw.evolved) drawEvolveAura(ctx, tw, t);
   drawTowerBase(ctx);
-  drawTowerBody(ctx, tw, t, def);
-  // 레벨 별
-  const lv = tw.level;
-  for (let i = 0; i <= lv; i += 1) {
-    starPath(ctx, -8 + i * 8, -34, 5, 4, 1.7, 0);
-    ctx.fillStyle = '#ffd45e';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(150,110,40,0.6)';
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
+  if (tw.evolved) {
+    ctx.save();
+    ctx.scale(1.07, 1.07);
+    drawTowerBody(ctx, tw, t, def);
+    ctx.restore();
+    drawEvolveCrown(ctx, tw, t);
+  } else {
+    drawTowerBody(ctx, tw, t, def);
+    // 레벨 별
+    const lv = tw.level;
+    for (let i = 0; i <= lv; i += 1) {
+      starPath(ctx, -8 + i * 8, -34, 5, 4, 1.7, 0);
+      ctx.fillStyle = '#ffd45e';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(150,110,40,0.6)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
   }
   if (selected) {
-    ctx.strokeStyle = 'rgba(255,190,80,0.9)';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = tw.evolved ? 'rgba(255,214,110,0.95)' : 'rgba(255,190,80,0.9)';
+    ctx.lineWidth = tw.evolved ? 3 : 2.5;
     ctx.beginPath();
-    ctx.arc(0, 2, 24 + Math.sin(t * 5) * 2, 0, TAU);
+    ctx.arc(0, 2, (tw.evolved ? 27 : 24) + Math.sin(t * 5) * 2, 0, TAU);
     ctx.stroke();
   }
   ctx.restore();
+}
+
+// ---------------- 진화 비주얼 ----------------
+function drawEvolveAura(ctx, tw, t) {
+  const pulse = 0.75 + Math.sin(t * 3.1 + tw.slot * 0.9) * 0.25;
+  const g = ctx.createRadialGradient(0, 0, 3, 0, 0, 32);
+  g.addColorStop(0, `rgba(255,238,166,${0.46 * pulse})`);
+  g.addColorStop(0.55, `rgba(255,198,82,${0.22 * pulse})`);
+  g.addColorStop(1, 'rgba(255,186,72,0)');
+  ctx.fillStyle = g;
+  circle(ctx, 0, 2, 32);
+  ctx.fill();
+  // 금빛 고리
+  ctx.strokeStyle = 'rgba(255,205,92,0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 5, 22 + Math.sin(t * 3) * 1.5, 11 + Math.sin(t * 3) * 1, 0, 0, TAU);
+  ctx.stroke();
+  // 궤도 별가루
+  for (let i = 0; i < 3; i += 1) {
+    const a = t * 1.5 + (i / 3) * TAU + tw.slot;
+    const x = Math.cos(a) * 24;
+    const y = Math.sin(a) * 8 + 1;
+    ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(t * 3 + i));
+    ctx.fillStyle = '#fff6cf';
+    starPath(ctx, x, y, 4, 3.2, 1.1, a);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawEvolveCrown(ctx, tw, t) {
+  const y = -40 + Math.sin(t * 2.6 + tw.slot) * 1.6;
+  const g = ctx.createRadialGradient(0, y, 0, 0, y, 15);
+  g.addColorStop(0, 'rgba(255,252,220,0.95)');
+  g.addColorStop(0.42, 'rgba(255,214,110,0.85)');
+  g.addColorStop(1, 'rgba(255,190,70,0)');
+  ctx.fillStyle = g;
+  circle(ctx, 0, y, 15);
+  ctx.fill();
+  starPath(ctx, 0, y, 6, 8.4 - Math.sin(t * 4) * 0.5, 3.5, t * 0.7);
+  ctx.fillStyle = '#ffd75e';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(160,105,20,0.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  starPath(ctx, 0, y, 6, 4.2, 1.6, t * 0.7);
+  ctx.fillStyle = '#fff8d8';
+  ctx.fill();
 }
 
 // ---------------- 적 ----------------
@@ -975,6 +1033,33 @@ function drawEnemy(ctx, e, t) {
     circle(ctx, -e.r * 0.8, -e.r * 0.5, 1.8);
     ctx.fill();
   }
+  // 진화한 눈송이 법사의 강화 둔화: 서리 결정이 감싼다
+  if (slowed && !frozen && e.slowFactor >= 0.8) {
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = 'rgba(160,225,255,0.95)';
+    ctx.lineWidth = 1.6;
+    circle(ctx, 0, 0, e.r + 5 + Math.sin(t * 4 + e.phase) * 1.2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 3; i += 1) {
+      const a = t * 1.8 + (i / 3) * TAU + e.phase;
+      ctx.save();
+      ctx.translate(Math.cos(a) * (e.r + 6), Math.sin(a) * (e.r + 4));
+      ctx.rotate(a);
+      ctx.strokeStyle = 'rgba(215,245,255,0.95)';
+      ctx.lineWidth = 1.4;
+      for (let k = 0; k < 3; k += 1) {
+        ctx.save();
+        ctx.rotate((k / 3) * Math.PI);
+        ctx.beginPath();
+        ctx.moveTo(-3.4, 0);
+        ctx.lineTo(3.4, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
   // 빙결
   if (frozen) {
     ctx.fillStyle = 'rgba(150,220,255,0.26)';
@@ -1020,7 +1105,7 @@ function drawProjectile(ctx, p) {
     ctx.moveTo(-7, 0);
     ctx.lineTo(5, 0);
     ctx.stroke();
-    ctx.fillStyle = '#e8e0c8';
+    ctx.fillStyle = p.evolved ? '#ffe9a8' : '#e8e0c8';
     ctx.beginPath();
     ctx.moveTo(8, 0);
     ctx.lineTo(3, -2.6);
@@ -1043,6 +1128,7 @@ function drawProjectile(ctx, p) {
     ctx.stroke();
   } else if (p.kind === 'snow') {
     ctx.translate(p.x, p.y);
+    if (p.evolved) ctx.scale(1.35, 1.35);
     ctx.rotate(p.spin);
     ctx.strokeStyle = '#cdefff';
     ctx.lineWidth = 1.8;

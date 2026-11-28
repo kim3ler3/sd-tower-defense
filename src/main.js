@@ -36,6 +36,7 @@ const dexRows = (list, kind) =>
               d.splash ? `범위 ${d.levels[2].splash || d.splash}` : '',
               d.levels[0].slow ? `둔화 ${Math.round(d.levels[0].slow * 100)}~${Math.round(d.levels[2].slow * 100)}%` : '',
               d.magic ? '마법 피해' : '물리 피해',
+              d.evolve ? `진화 ${d.evolve.cost}G` : '',
             ]
           : [
               `체력 ${d.hp}`,
@@ -51,6 +52,7 @@ const dexRows = (list, kind) =>
           <h4>${d.name}${kind === 'enemy' ? '' : `<span>${d.role}</span>`}</h4>
           <p>${kind === 'tower' ? d.desc : d.note}</p>
           <div class="dex-meta">${meta.filter(Boolean).map((m) => `<span>${m}</span>`).join('')}</div>
+          ${kind === 'tower' && d.evolve ? `<p class="dex-evo"><b>★ 진화</b> ${d.evolve.effect} — ${d.evolve.desc}</p>` : ''}
         </div>
       </div>`;
     })
@@ -79,7 +81,7 @@ app.innerHTML = `
       </div>
       <div class="home-note">
         <b>뽑기, 랜덤 없음</b> | 배치와 타이밍, 타워 상성으로만 승부해요<br>
-        프로토타입 v0.1 | 스테이지 3종, 웨이브 10
+        프로토타입 v0.2 | 스테이지 3종, 웨이브 10, 진화
       </div>
     </div>
   </section>
@@ -158,6 +160,13 @@ app.innerHTML = `
           <div class="ts-stat"><small>사거리</small><b id="ts-range">100</b></div>
           <div class="ts-stat"><small>특성</small><b id="ts-trait" style="font-size:12px">단일</b></div>
         </div>
+        <div class="ts-evo" id="ts-evo">
+          <div class="ts-evo-txt">
+            <b id="ts-evo-title">★ 진화 가능</b>
+            <span id="ts-evo-desc">화살 2발 동시 발사</span>
+          </div>
+          <button class="evo-btn" id="ts-evolve">진화 180G</button>
+        </div>
         <div class="ts-actions">
           <button class="up-btn" id="ts-up">강화 60G</button>
           <button class="target-btn" id="ts-target">타겟<small id="ts-target-label">선두</small></button>
@@ -189,10 +198,10 @@ app.innerHTML = `
     <div class="scroll-body">
       <div class="howto-step"><div class="num">1</div><div><b>빈 슬롯을 탭해 타워를 세워요</b><p>길가의 점선 동그라미가 타워 자리예요. 4종 중 골드에 맞는 타워를 고르세요.</p></div></div>
       <div class="howto-step"><div class="num">2</div><div><b>길을 따라오는 적을 막아요</b><p>적을 쓰러뜨리면 골드를 얻고, 끝까지 보내면 하트가 줄어요. 하트 0이면 패배!</p></div></div>
-      <div class="howto-step"><div class="num">3</div><div><b>타워를 탭해 강화, 판매, 타겟 설정</b><p>최대 3레벨까지 강화되고, 판매하면 투자한 골드의 70%를 돌려받아요. 타겟은 선두 / 최소체력 / 최대체력 중에 골라요.</p></div></div>
+      <div class="howto-step"><div class="num">3</div><div><b>타워를 탭해 강화 · 진화</b><p>최대 3레벨까지 강화되고, 3레벨을 찍으면 한 번 더 <b>진화(MAX)</b>할 수 있어요. 진화하면 타워마다 고유 능력이 열려요. 판매하면 투자한 골드의 70%를 돌려받아요.</p></div></div>
       <div class="howto-step"><div class="num">4</div><div><b>다음 웨이브를 미리 보고 일찍 불러요</b><p>오른쪽 버튼으로 다음 웨이브를 앞당기면, 남은 준비 시간만큼 보너스 골드를 받아요.</p></div></div>
       <div class="howto-step"><div class="num">5</div><div><b>스킬은 타이밍이 전부</b><p>별똥별은 위치를 지정해 광역 피해, 얼음 마법은 모든 적을 3.5초 얼려요. 쿨타임을 확인하세요.</p></div></div>
-      <div class="tip"><b>운빨 0%</b> — 뽑기, 치명타 확률, 랜덤 드롭이 없어요. 모든 피해량과 적 구성이 고정이라, 배치와 업그레이드 순서, 스킬 타이밍만으로 승부가 갈려요.</div>
+      <div class="tip"><b>운빨 0%</b> — 뽑기, 치명타 확률, 랜덤 드롭이 없어요. 모든 피해량과 적 구성이 고정이라, 배치와 업그레이드 순서, 스킬 타이밍만으로 승부가 갈려요. 배속 버튼은 1x → 2x → 3x로 돌아가요.</div>
     </div>
   </section>
 
@@ -298,6 +307,7 @@ function startStage(i) {
   document.getElementById('tower-sheet').classList.remove('open');
   document.getElementById('btn-speed').textContent = '1x';
   document.getElementById('btn-speed').classList.remove('on');
+  document.getElementById('btn-speed').classList.remove('max');
   document.querySelectorAll('.build-card').forEach((c) => c.classList.remove('disabled'));
 
   game = new Game(stage, {
@@ -477,9 +487,13 @@ freezeBtn.addEventListener('click', () => {
 
 speedBtn.addEventListener('click', () => {
   if (!game) return;
-  game.speed = game.speed === 1 ? 2 : 1;
-  speedBtn.textContent = game.speed === 2 ? '2x' : '1x';
-  speedBtn.classList.toggle('on', game.speed === 2);
+  const order = [1, 2, 3];
+  const i = order.indexOf(game.speed);
+  game.speed = order[(i + 1) % order.length];
+  speedBtn.textContent = `${game.speed}x`;
+  speedBtn.classList.toggle('on', game.speed > 1);
+  speedBtn.classList.toggle('max', game.speed === 3);
+  game.toast(`배속 ${game.speed}x`, game.speed === 3 ? '#d9772a' : '#5b7fb5');
 });
 
 document.getElementById('btn-rush').addEventListener('click', () => {
@@ -537,7 +551,7 @@ fieldCanvas.addEventListener('pointermove', (ev) => {
 // ---------- 시트 ----------
 const buildSheet = document.getElementById('build-sheet');
 const towerSheet = document.getElementById('tower-sheet');
-let sheetCache = { buildOpen: null, towerOpen: null, upText: '', lv: '', dps: '', range: '', trait: '', target: '', refund: '', max: null };
+let sheetCache = { buildOpen: null, towerOpen: null, upText: '', lv: '', dps: '', range: '', trait: '', target: '', refund: '', max: null, evo: null };
 
 function syncSheets() {
   if (!game) return;
@@ -586,10 +600,26 @@ function syncSheets() {
     document.getElementById('ts-range').textContent = rangeTxt;
     sheetCache.range = rangeTxt;
   }
-  const trait = splash ? `광역 ${splash}` : st.slow ? `둔화 ${Math.round(st.slow * 100)}%` : '단일';
+  const trait = st.slow ? `둔화 ${Math.round(st.slow * 100)}%` : splash ? `광역 ${splash}` : '단일';
   if (sheetCache.trait !== trait) {
     document.getElementById('ts-trait').textContent = trait;
     sheetCache.trait = trait;
+  }
+  // 진화 (3강 이후 한 번)
+  const evoOpen = tw.level >= def.levels.length - 1;
+  const evoDone = !!tw.evolved;
+  const evoKey = `${tw.type}|${evoOpen}|${evoDone}|${game.gold >= def.evolve.cost}`;
+  if (sheetCache.evo !== evoKey) {
+    const row = document.getElementById('ts-evo');
+    row.classList.toggle('show', evoOpen);
+    row.classList.toggle('done', evoDone);
+    document.getElementById('ts-evo-title').textContent = evoDone ? '★ 진화 완료 (MAX)' : '★ 진화 가능!';
+    document.getElementById('ts-evo-desc').textContent = def.evolve.effect;
+    const evoBtn = document.getElementById('ts-evolve');
+    evoBtn.textContent = evoDone ? 'MAX' : `진화 ${def.evolve.cost}G`;
+    evoBtn.disabled = evoDone;
+    evoBtn.style.opacity = !evoDone && game.gold < def.evolve.cost ? '0.55' : '1';
+    sheetCache.evo = evoKey;
   }
   if (sheetCache.target !== tw.targeting) {
     document.getElementById('ts-target-label').textContent = TARGET_LABEL[tw.targeting];
@@ -630,6 +660,14 @@ document.querySelectorAll('[data-build]').forEach((card) => {
 document.getElementById('ts-up').addEventListener('click', () => {
   if (!game || game.selectedTower < 0) return;
   game.upgradeTower(game.selectedTower);
+  syncSheets();
+  syncHud();
+});
+
+document.getElementById('ts-evolve').addEventListener('click', () => {
+  if (!game || game.selectedTower < 0) return;
+  game.evolveTower(game.selectedTower);
+  sheetCache.evo = null;
   syncSheets();
   syncHud();
 });

@@ -20,7 +20,8 @@ const MIME = {
   '.svg': 'image/svg+xml',
 };
 const server = http.createServer((req, res) => {
-  const url = decodeURIComponent((req.url || '/').split('?')[0]);
+  // 배포 base(/sd-tower-defense/)로 빌드된 산출물을 루트에서 그대로 서빙한다.
+  const url = decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/sd-tower-defense/, '') || '/';
   const file = path.join(ROOT, url === '/' ? 'index.html' : url);
   if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404).end('nf');
@@ -370,6 +371,150 @@ await page.evaluate(() => {
 });
 await sleep(200);
 await shot('22-stage3-battle');
+
+// ---------------- 진화(MAX) · 3배속 ----------------
+await page.evaluate(() => window.__sdtd.startStage(0));
+await sleep(700);
+const speeds = [];
+for (let i = 0; i < 3; i += 1) {
+  await page.click('#btn-speed');
+  await sleep(220);
+  speeds.push(await page.evaluate(() => window.__sdtd.game.speed));
+}
+const speedLabel = await page.evaluate(() => document.getElementById('btn-speed').textContent);
+check('배속 순환 값', speeds.join(',') === '2,3,1', speeds.join(','));
+await page.click('#btn-speed'); // 1x → 2x
+await sleep(150);
+await page.click('#btn-speed'); // 2x → 3x
+await sleep(150);
+check('3배속 상태 유지', (await gs()).speed === 3, String((await gs()).speed));
+const speedLabel3 = await page.evaluate(() => document.getElementById('btn-speed').textContent);
+check('배속 버튼 3x 표시', speedLabel3 === '3x', `${speedLabel} → ${speedLabel3}`);// 3배속에서 시간·물리가 뚫리지 않는지 (같은 실제 시간에 3배 진행)
+const adv = await page.evaluate(() => {
+  const g = window.__sdtd.game;
+  const t0 = g.time;
+  for (let i = 0; i < 30; i += 1) g.update(1 / 60);
+  return +(g.time - t0).toFixed(3);
+});
+check('3배속 시간 진행 3배', adv > 1.4 && adv < 1.6, `${adv}s / 0.5s`);
+
+// 궁수: UI로 건설 → 3강 → 진화 버튼
+await page.evaluate(() => {
+  window.__sdtd.game.gold = 5000;
+  window.__sdtd.syncAll();
+});
+await fieldTap(152, 158);
+await settleSheet('build-sheet');
+await page.click('[data-build="archer"]');
+await sleep(400);
+await fieldTap(152, 158);
+await settleSheet('tower-sheet');
+await page.click('#ts-up');
+await sleep(250);
+await page.click('#ts-up');
+await sleep(300);
+s = await gs();
+const evoVisible = await page.evaluate(() => document.getElementById('ts-evo').classList.contains('show'));
+check('3강(Lv.3) 도달', s.towers[0] === 'archerL3', s.towers[0]);
+check('3강 후 진화 버튼 표시', evoVisible);
+const evoLabel = await page.evaluate(() => document.getElementById('ts-evolve').textContent);
+check('진화 비용 표시', /진화 \d+G/.test(evoLabel), evoLabel);
+await shot('26-evolve-button');
+const goldBeforeEvo = (await gs()).gold;
+await page.click('#ts-evolve');
+await sleep(500);
+s = await gs();
+const evoDone = await page.evaluate(() => ({
+  evolved: window.__sdtd.game.towers[1].evolved,
+  btn: document.getElementById('ts-evolve').textContent,
+  disabled: document.getElementById('ts-evolve').disabled,
+  title: document.getElementById('ts-evo-title').textContent,
+}));
+check('궁수 진화 실행', evoDone.evolved === true, JSON.stringify(evoDone));
+check('진화 비용 차감(180G)', s.gold === goldBeforeEvo - 180, `${goldBeforeEvo} → ${s.gold}`);
+check('진화 후 버튼 MAX 표시', evoDone.btn === 'MAX' && evoDone.disabled, `${evoDone.btn}/${evoDone.disabled}`);
+const refundEvo = await page.evaluate(() => window.__sdtd.game.sellRefund(1));
+check('판매 환급 70% (진화 비용 포함)', refundEvo === Math.floor((70 + 60 + 110 + 180) * 0.7), String(refundEvo));
+await settleSheet('tower-sheet');
+await shot('27-evolve-sheet');
+
+// 나머지 3종 진화(엔진 API) + 스탯 확인
+await page.evaluate(() => {
+  const g = window.__sdtd.game;
+  g.buildTower(4, 'frost');
+  g.buildTower(5, 'sniper');
+  g.buildTower(9, 'bomber');
+  for (const i of [4, 5, 9]) {
+    const tw = g.towers[i];
+    g.upgradeTower(i);
+    g.upgradeTower(i);
+  }
+  g.gold = 5000;
+  const res = {};
+  for (const i of [4, 5, 9]) {
+    const tw = g.towers[i];
+    const cost = g.evolveCost(i);
+    const ok = g.evolveTower(i);
+    const st = g.towerStats(tw);
+    res[tw.type] = { ok, cost, range: st.st.range, splash: st.splash, slow: st.st.slow || 0, shots: st.shots, evolved: tw.evolved };
+  }
+  window.__evoRes = res;
+});
+const evoRes = await page.evaluate(() => window.__evoRes);
+check('4종 모두 진화', Object.values(evoRes).every((r) => r.ok && r.evolved), JSON.stringify(evoRes));
+check('저격수 사거리 1.5배(345)', evoRes.sniper.range === 345, String(evoRes.sniper.range));
+check('저격수 2발 발사', evoRes.sniper.shots === 2, String(evoRes.sniper.shots));
+check('포수 폭발 범위 2배(98)', evoRes.bomber.splash === 98, String(evoRes.bomber.splash));
+check('법사 둔화 85%', evoRes.frost.slow === 0.85, String(evoRes.frost.slow));
+
+// 실전: 웨이브 + 튼튼한 적으로 전투 → 2발 발사/둔화/폭발 확인
+await page.evaluate(() => {
+  const g = window.__sdtd.game;
+  g.selectedTower = -1;
+  g.selectedSlot = -1;
+  window.__sdtd.syncAll();
+  g.callWave();
+  for (let i = 0; i < 60 * 4; i += 1) g.step(1 / 60);
+  // 화력에 바로 죽지 않는 보스 3기를 앞쪽에 세워 진화 효과를 측정한다
+  for (let i = 0; i < 3; i += 1) {
+    g.spawnEnemy('boss', 0);
+    g.enemies[g.enemies.length - 1].dist = 296 + i * 26;
+  }
+  for (let i = 0; i < 90; i += 1) g.step(1 / 60);
+});
+await sleep(200);
+const combat = await page.evaluate(() => {
+  const g = window.__sdtd.game;
+  const archer = g.towers[1];
+  const sniper = g.towers[5];
+  const e = g.enemies.find((x) => x.type === 'boss') || g.enemies[0];
+  const shots = {};
+  if (e) {
+    let b = g.projectiles.length;
+    g.fireTower(archer, g.towerStats(archer).st, e);
+    shots.archer = g.projectiles.length - b;
+    b = g.projectiles.length;
+    g.fireTower(sniper, g.towerStats(sniper).st, e);
+    shots.sniper = g.projectiles.length - b;
+  }
+  return {
+    shots,
+    projectiles: g.projectiles.length,
+    kills: g.stats.kills,
+    slowed: g.enemies.filter((x) => x.slowFactor >= 0.8).length,
+  };
+});
+check('궁수 진화 2발 발사', combat.shots.archer === 2, JSON.stringify(combat.shots));
+check('저격수 진화 2발 발사', combat.shots.sniper === 2, JSON.stringify(combat.shots));
+check('진화 법사 강한 둔화 적용', combat.slowed > 0, `slowed ${combat.slowed}`);
+await page.evaluate(() => {
+  const g = window.__sdtd.game;
+  for (let i = 0; i < 60 * 4; i += 1) g.step(1 / 60);
+});
+await sleep(250);
+await shot('28-evolve-battle');
+s = await gs();
+check('진화 타워 전투 동작', s.kills > 0, `kills ${s.kills}`);
 
 // ---------------- 도감 / 방법 / 일시정지 ----------------
 await page.evaluate(() => window.__sdtd.showScreen('codex'));

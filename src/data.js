@@ -24,6 +24,13 @@ export const TOWERS = {
       { dmg: 17, range: 106, interval: 0.5 },
       { dmg: 27, range: 113, interval: 0.44 },
     ],
+    // 3강(Lv.3) 이후 한 번 더: 진화(MAX)
+    evolve: {
+      cost: 180,
+      effect: '화살 2발 동시 발사',
+      desc: '활시위를 두 번 당겨 화살 2발을 한꺼번에 쏴요. 두 발이 서로 다른 적을 노릴 수도 있어요.',
+      stats: { dmg: 27, range: 118, interval: 0.44, shots: 2 },
+    },
   },
   bomber: {
     id: 'bomber',
@@ -44,6 +51,12 @@ export const TOWERS = {
       { dmg: 34, range: 112, interval: 1.25, splash: 43 },
       { dmg: 54, range: 120, interval: 1.15, splash: 49 },
     ],
+    evolve: {
+      cost: 260,
+      effect: '폭발 범위 2배 (49 → 98)',
+      desc: '폭탄이 터지는 범위가 2배로 커져요. 뭉쳐 오는 물량을 통째로 쓸어버려요.',
+      stats: { dmg: 70, range: 128, interval: 1.1, splash: 98 },
+    },
   },
   frost: {
     id: 'frost',
@@ -64,6 +77,12 @@ export const TOWERS = {
       { dmg: 13, range: 102, interval: 0.95, splash: 36, slow: 0.52, slowDur: 2.2 },
       { dmg: 20, range: 110, interval: 0.9, splash: 42, slow: 0.6, slowDur: 2.4 },
     ],
+    evolve: {
+      cost: 240,
+      effect: '둔화 2배 (60% → 85%)',
+      desc: '눈보라가 거세져 적을 최대 85%까지 느리게 만들고, 둔화가 더 오래가요.',
+      stats: { dmg: 26, range: 116, interval: 0.85, splash: 52, slow: 0.85, slowDur: 2.8 },
+    },
   },
   sniper: {
     id: 'sniper',
@@ -84,6 +103,12 @@ export const TOWERS = {
       { dmg: 85, range: 215, interval: 1.95 },
       { dmg: 135, range: 230, interval: 1.8 },
     ],
+    evolve: {
+      cost: 360,
+      effect: '사거리 1.5배 (230 → 345) · 2발 발사',
+      desc: '별빛 탄환이 두 발씩 날아가고, 사거리가 1.5배로 늘어 맵 반대편까지 닿아요.',
+      stats: { dmg: 150, range: 345, interval: 1.8, shots: 2 },
+    },
   },
 };
 
