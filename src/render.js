@@ -129,6 +129,21 @@ const THEMES = {
     deco: 'fort',
     weather: 'snow',
   },
+  cow: {
+    sky: ['#0c0506', '#1c0b0b', '#331111'],
+    ground: '#2a1210',
+    ground2: '#180a09',
+    hush: 'rgba(240,120,90,0.12)',
+    path: '#3a211a',
+    pathIn: '#472a20',
+    edge: '#5f3326',
+    rune: '#ff9a6a',
+    stone: '#2e1a15',
+    glow: '#ff8a5a',
+    arch: '#452420',
+    deco: 'cow',
+    weather: 'ember',
+  },
 };
 
 function themeOf(stage) {
@@ -568,6 +583,48 @@ function paintDeco(ctx, stage, th) {
       circle(ctx, x + 1.1, y - 0.4, 0.9);
       ctx.fill();
     }
+  } else if (deco === 'cow') {
+    // 핏빛 목초지: 울타리·뼈 더미·카우 해골
+    ctx.strokeStyle = 'rgba(20,10,8,0.9)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 9; i += 1) {
+      const x = 20 + i * 44;
+      ctx.beginPath();
+      ctx.moveTo(x, 148);
+      ctx.lineTo(x + 3, 172);
+      ctx.moveTo(x + 3, 172);
+      ctx.lineTo(x + 46, 176);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 6; i += 1) {
+      const x = 30 + ((i * 67 + seed * 11) % 330);
+      const y = 210 + ((i * 97) % 330);
+      ctx.fillStyle = 'rgba(215,200,175,0.5)';
+      circle(ctx, x, y, 3.4);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(20,10,8,0.75)';
+      circle(ctx, x - 1.2, y - 0.5, 1);
+      ctx.fill();
+      circle(ctx, x + 1.2, y - 0.5, 1);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(215,200,175,0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y + 5);
+      ctx.lineTo(x - 7, y + 11);
+      ctx.moveTo(x + 4, y + 5);
+      ctx.lineTo(x + 7, y + 11);
+      ctx.stroke();
+    }
+    // 피 웅덩이
+    for (let i = 0; i < 5; i += 1) {
+      const x = 40 + ((i * 83 + seed * 17) % 310);
+      const y = 230 + ((i * 113) % 330);
+      ctx.fillStyle = 'rgba(150,20,16,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 30, 10, 0.12, 0, TAU);
+      ctx.fill();
+    }
   } else if (deco === 'fort') {
     // 성벽
     ctx.fillStyle = '#1c242e';
@@ -711,15 +768,59 @@ function drawHero(ctx, tw, t, selected, th) {
   ctx.ellipse(0, 8, 18, 7, 0, 0, TAU);
   ctx.fill();
 
-  // 진화 오라
+  // 진화 오라 — 금빛 방사형 후광 + 회전하는 룬 고리 + 상승하는 금빛 입자
   if (evolved) {
+    const tier = tw.evoLevel || 1;
     const pulse = 0.7 + Math.sin(t * 3 + tw.slot) * 0.3;
-    const ag = ctx.createRadialGradient(0, -12, 3, 0, -12, 40);
-    ag.addColorStop(0, `rgba(232,196,110,${0.34 * pulse})`);
+    // 1) 바닥을 감싸는 따뜻한 황금 방사광 (스프라이트가 묻히지 않게 은은하게)
+    const ag = ctx.createRadialGradient(0, -14, 2, 0, -14, 38 + tier * 4);
+    ag.addColorStop(0, `rgba(255,238,170,${(0.3 + tier * 0.04) * pulse})`);
+    ag.addColorStop(0.38, `rgba(240,196,90,${0.16 * pulse})`);
     ag.addColorStop(1, 'rgba(232,176,60,0)');
     ctx.fillStyle = ag;
-    circle(ctx, 0, -12, 40);
+    circle(ctx, 0, -14, 38 + tier * 4);
     ctx.fill();
+    // 2) 천천히 회전하는 금빛 룬 고리(진화 단계만큼 여러 겹)
+    for (let r = 0; r < tier; r += 1) {
+      const rad = 22 + r * 7;
+      const spin = t * (0.7 + r * 0.25) * (r % 2 === 0 ? 1 : -1) + tw.slot;
+      ctx.save();
+      ctx.translate(0, -8);
+      ctx.rotate(spin);
+      ctx.globalAlpha = 0.42 + (tier - r) * 0.16;
+      ctx.strokeStyle = '#ffe8a8';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 7]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rad, rad * 0.52, 0, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // 룬 눈금
+      for (let k = 0; k < 4; k += 1) {
+        const a = (k / 4) * TAU;
+        ctx.fillStyle = 'rgba(255,246,205,0.9)';
+        starPath(ctx, Math.cos(a) * rad, Math.sin(a) * rad * 0.52, 4, 2.2, 0.9, spin);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // 3) 위로 떠오르는 반짝이는 금빛 입자
+    const sparks = 5 + tier * 3;
+    for (let i = 0; i < sparks; i += 1) {
+      const ph = (t * (0.5 + (i % 4) * 0.12) + i * 0.37 + tw.slot * 0.2) % 1;
+      const sx = Math.sin(i * 2.4 + t * 1.6) * (13 + (i % 3) * 5);
+      const sy = 6 - ph * (40 + tier * 4);
+      const alpha = Math.sin(ph * Math.PI) * 0.9;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = i % 3 === 0 ? '#fffbe6' : '#ffd978';
+      circle(ctx, sx, sy, 1.2 + (i % 3) * 0.5);
+      ctx.fill();
+      if (i % 4 === 0) {
+        starPath(ctx, sx, sy, 4, 3.2, 1.1, t * 2 + i);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   // 발밑 룬 링
@@ -734,6 +835,14 @@ function drawHero(ctx, tw, t, selected, th) {
   ctx.translate(0, bob - h + 9);
   if (faceLeft) ctx.scale(-1, 1);
   if (imgReady(img)) {
+    if (evolved) {
+      // 몸 주위 금빛 테두리 광채
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,214,110,0.9)';
+      ctx.shadowBlur = 12 + (tw.evoLevel || 1) * 3;
+      ctx.drawImage(img, -h / 2, 0, h, h);
+      ctx.restore();
+    }
     ctx.drawImage(img, -h / 2, 0, h, h);
   } else {
     drawHeroFallback(ctx, def, h);
@@ -765,6 +874,40 @@ function drawHero(ctx, tw, t, selected, th) {
     }
   }
 
+  // 스페셜 영웅(티리얼) 금빛 천사 배지
+  if (def.special) {
+    const by = -h - 22;
+    const pulse = 0.65 + Math.sin(t * 3.4 + tw.slot) * 0.35;
+    const hg = ctx.createRadialGradient(0, by, 0, 0, by, 18);
+    hg.addColorStop(0, `rgba(255,236,168,${0.6 * pulse})`);
+    hg.addColorStop(1, 'rgba(255,200,90,0)');
+    ctx.fillStyle = hg;
+    circle(ctx, 0, by, 18);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,232,150,0.95)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, by + 3, 9, 3.4, 0, 0, TAU);
+    ctx.stroke();
+    starPath(ctx, 0, by, 4, 5.4, 1.8, t * 0.8);
+    ctx.fillStyle = '#fff3c4';
+    ctx.fill();
+    // 날개
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * 7, by + 1);
+      ctx.scale(side, 1);
+      ctx.strokeStyle = `rgba(255,244,206,${0.5 + pulse * 0.45})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(6, -6, 11, -1);
+      ctx.quadraticCurveTo(7, 2, 0, 3);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   // 선택 표시
   if (selected) {
     ctx.strokeStyle = 'rgba(240,212,136,0.95)';
@@ -790,7 +933,11 @@ function drawHero(ctx, tw, t, selected, th) {
 }
 
 // ---------------- 적 ----------------
-const ENEMY_H = { fallen: 34, goatman: 42, skeleton: 40, cow: 58, andariel: 74, diablo: 86 };
+const ENEMY_H = {
+  fallen: 34, goatman: 42, skeleton: 40, cow: 58,
+  zombie: 44, scarab: 30, flayer: 36, venomlord: 56, deathlord: 62,
+  andariel: 74, duriel: 80, mephisto: 82, diablo: 86, baal: 92,
+};
 
 function drawHpBar(ctx, e) {
   const w = Math.max(24, Math.min(58, e.r * 2));
@@ -808,13 +955,19 @@ function drawHpBar(ctx, e) {
   ctx.lineWidth = 0.8;
   rr(ctx, x, y, w, 4.6, 2.3);
   ctx.stroke();
-  if (BOSS_TYPES.has(e.type)) {
+  if (BOSS_TYPES.has(e.type) || e.elite) {
     ctx.fillStyle = 'rgba(0,0,0,0.8)';
     rr(ctx, x - 2, y - 9, w + 4, 6, 3);
     ctx.fill();
-    ctx.fillStyle = '#c8352a';
+    ctx.fillStyle = e.elite && !BOSS_TYPES.has(e.type) ? '#e0b45c' : '#c8352a';
     rr(ctx, x, y - 8, Math.max(2, w * pct), 4, 2);
     ctx.fill();
+    if (e.bossName) {
+      ctx.font = '800 8px "Jua","Apple SD Gothic Neo",system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(240,220,170,0.9)';
+      ctx.fillText(e.bossName, 0, y - 12);
+    }
   }
 }
 
@@ -852,10 +1005,21 @@ function drawEnemy(ctx, e, t) {
   const d = ENEMIES[e.type];
   const frozen = t < e.freezeUntil;
   const slowed = t < e.slowUntil;
-  const boss = BOSS_TYPES.has(e.type);
+  const boss = BOSS_TYPES.has(e.type) || e.elite;
 
   ctx.save();
   ctx.translate(e.x, e.y);
+
+  // 정예·보스 왕관 글로우
+  if (boss) {
+    const pulse = 0.55 + Math.sin(t * 3 + e.phase) * 0.45;
+    const rg = ctx.createRadialGradient(0, -e.r * 1.2, 0, 0, -e.r * 1.2, e.r * (e.elite && !BOSS_TYPES.has(e.type) ? 1.4 : 1.8));
+    rg.addColorStop(0, e.elite && !BOSS_TYPES.has(e.type) ? `rgba(232,196,110,${0.34 * pulse})` : `rgba(255,90,60,${0.3 * pulse})`);
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg;
+    circle(ctx, 0, -e.r * 1.2, e.r * 1.8);
+    ctx.fill();
+  }
 
   // 그림자
   ctx.fillStyle = 'rgba(0,0,0,0.42)';
@@ -867,7 +1031,7 @@ function drawEnemy(ctx, e, t) {
   if (boss && d.aura) {
     const pulse = 0.6 + Math.sin(t * 2.4 + e.phase) * 0.4;
     const ag = ctx.createRadialGradient(0, -4, 4, 0, -4, d.aura.radius * 0.55);
-    ag.addColorStop(0, d.aura.type === 'fire' ? `rgba(255,110,50,${0.3 * pulse})` : `rgba(160,90,190,${0.3 * pulse})`);
+    ag.addColorStop(0, d.aura.type === 'fire' ? `rgba(255,110,50,${0.3 * pulse})` : d.aura.type === 'storm' ? `rgba(120,210,255,${0.3 * pulse})` : `rgba(160,90,190,${0.3 * pulse})`);
     ag.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = ag;
     circle(ctx, 0, -4, d.aura.radius * 0.55);
@@ -968,6 +1132,34 @@ function drawProjectile(ctx, p) {
     ctx.lineTo(-14, -4);
     ctx.moveTo(-8, 0);
     ctx.lineTo(-14, 4);
+    ctx.stroke();
+  } else if (p.kind === 'spear') {
+    ctx.rotate(p.angle);
+    const g2 = ctx.createRadialGradient(0, 0, 0, 0, 0, 13);
+    g2.addColorStop(0, 'rgba(210,245,255,0.95)');
+    g2.addColorStop(1, 'rgba(120,200,255,0)');
+    ctx.fillStyle = g2;
+    circle(ctx, 0, 0, 13);
+    ctx.fill();
+    ctx.strokeStyle = '#dff3ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-11, 0);
+    ctx.lineTo(9, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#f2fbff';
+    ctx.beginPath();
+    ctx.moveTo(13, 0);
+    ctx.lineTo(6, -2.8);
+    ctx.lineTo(6, 2.8);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(180,230,255,0.75)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(-14, -3);
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(-14, 3);
     ctx.stroke();
   } else if (p.kind === 'orb') {
     const g = ctx.createRadialGradient(-2, -2, 1, 0, 0, 15);
@@ -1086,12 +1278,49 @@ function drawEffects(ctx, game, t) {
     ctx.globalAlpha = 1;
   }
 
-  // 축복받은 망치
+  // 축복받은 망치 — 진화하면 황금 후광·빛 잔상 오라가 따라붙는다
   for (const h of game.hammers) {
     if (!h.x) continue;
     const fade = Math.min(1, h.life / 0.25);
+    if (h.angel) {
+      // 빛 잔상(과거 궤적)
+      for (let k = 1; k <= 4; k += 1) {
+        const back = h.angle - k * 0.16;
+        const r = h.radius - k * 2.4;
+        const tx = h.ox + Math.cos(back) * r;
+        const ty = h.oy + Math.sin(back) * r * 0.74;
+        ctx.globalAlpha = fade * (0.3 - k * 0.06);
+        const tg = ctx.createRadialGradient(tx, ty, 0, tx, ty, 15);
+        tg.addColorStop(0, 'rgba(255,245,200,0.95)');
+        tg.addColorStop(1, 'rgba(255,200,90,0)');
+        ctx.fillStyle = tg;
+        circle(ctx, tx, ty, 15);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,236,168,0.7)';
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, 8, 3, 0, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
     ctx.save();
     ctx.translate(h.x, h.y);
+    if (h.angel) {
+      // 후광 오라
+      const hp = 0.6 + Math.sin(t * 6 + h.phase) * 0.4;
+      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 28);
+      halo.addColorStop(0, `rgba(255,248,210,${0.5 * fade * hp})`);
+      halo.addColorStop(0.5, `rgba(255,214,110,${0.28 * fade})`);
+      halo.addColorStop(1, 'rgba(255,180,60,0)');
+      ctx.fillStyle = halo;
+      circle(ctx, 0, 0, 28);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255,240,180,${0.8 * fade})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 15, 5.5, Math.sin(t * 3) * 0.4, 0, TAU);
+      ctx.stroke();
+    }
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 20);
     g.addColorStop(0, `rgba(255,240,190,${0.55 * fade})`);
     g.addColorStop(1, 'rgba(255,200,90,0)');
@@ -1100,18 +1329,79 @@ function drawEffects(ctx, game, t) {
     ctx.fill();
     ctx.rotate(h.spin);
     ctx.globalAlpha = fade;
-    ctx.fillStyle = '#b98a3a';
+    ctx.fillStyle = h.angel ? '#e8c46a' : '#b98a3a';
     rr(ctx, -2, -2, 4, 13, 2);
     ctx.fill();
-    ctx.fillStyle = '#f0d488';
+    ctx.fillStyle = h.angel ? '#fff3c0' : '#f0d488';
     rr(ctx, -8, -9, 16, 8, 2.5);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(120,80,20,0.8)';
+    ctx.strokeStyle = h.angel ? 'rgba(255,255,235,0.95)' : 'rgba(120,80,20,0.8)';
     ctx.lineWidth = 1;
     rr(ctx, -8, -9, 16, 8, 2.5);
     ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.restore();
+  }
+
+  // 블리자드 — 하늘에서 쏟아지는 얼음 기둥 장판
+  for (const b of game.blizzards) {
+    const life = Math.max(0, b.life / b.maxLife);
+    const age = b.maxLife - b.life;
+    // 바닥 서리
+    const fg = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, b.r);
+    fg.addColorStop(0, `rgba(180,230,255,${0.3 * (0.5 + life * 0.5)})`);
+    fg.addColorStop(0.7, `rgba(120,190,240,${0.2 * life})`);
+    fg.addColorStop(1, 'rgba(90,150,220,0)');
+    ctx.fillStyle = fg;
+    circle(ctx, b.x, b.y, b.r);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(210,240,255,${0.65 * life})`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y, b.r * 0.92, b.r * 0.68, 0, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // 얼음 기둥: 시간에 맞춰 떨어지는 조각
+    const n = Math.min(14, b.count);
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * TAU + b.seed * 1.3;
+      const rr2 = b.r * (0.32 + ((i * 7) % 10) / 16);
+      const px = b.x + Math.cos(a) * rr2;
+      const py = b.y + Math.sin(a) * rr2 * 0.72;
+      const phase = (age * 3.4 + i * 0.37) % 1;
+      const fall = 1 - phase;
+      const top = py - 92 * fall - 18;
+      ctx.globalAlpha = 0.25 + phase * 0.7;
+      const ig = ctx.createLinearGradient(px, top, px, py);
+      ig.addColorStop(0, 'rgba(235,250,255,0.15)');
+      ig.addColorStop(0.65, 'rgba(200,240,255,0.9)');
+      ig.addColorStop(1, 'rgba(255,255,255,0.95)');
+      ctx.strokeStyle = ig;
+      ctx.lineWidth = 2.6 + (i % 3);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(px + 3, top);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.globalAlpha = 0.3 + phase * 0.55;
+      ctx.fillStyle = 'rgba(240,252,255,0.9)';
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px - 3.4, py - 9);
+      ctx.lineTo(px + 3.4, py - 9);
+      ctx.closePath();
+      ctx.fill();
+      // 착지 충격
+      if (phase > 0.86) {
+        ctx.strokeStyle = 'rgba(220,245,255,0.8)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 10 * (phase - 0.86) * 7, 4 * (phase - 0.86) * 7, 0, 0, TAU);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   // 파티클
@@ -1493,7 +1783,7 @@ export function drawEnemyIcon(canvas, type) {
   const d = ENEMIES[type];
   if (!d) return;
   const img = assetImage(d.icon);
-  const h = type === 'diablo' ? 36 : type === 'andariel' ? 33 : type === 'cow' ? 30 : 26;
+  const h = type === 'baal' || type === 'diablo' ? 36 : type === 'mephisto' ? 35 : type === 'duriel' ? 34 : type === 'andariel' ? 33 : type === 'cow' || type === 'deathlord' ? 30 : type === 'venomlord' ? 28 : 26;
   if (imgReady(img)) {
     ctx.drawImage(img, (40 - h) / 2, 40 - h - 2, h, h);
   } else {
