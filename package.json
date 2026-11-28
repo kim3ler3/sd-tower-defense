@@ -1,0 +1,15 @@
+{
+  "name": "sd-tower-defense",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "코코의 별빛 디펜스 - 운빨 0% SD 전략 타워 디펜스 프로토타입",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5231",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5232"
+  },
+  "devDependencies": {
+    "vite": "^7.1.3"
+  }
+}
