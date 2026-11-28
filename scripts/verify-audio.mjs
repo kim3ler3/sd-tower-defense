@@ -82,7 +82,7 @@ let a = await audio();
 check('첫 제스처 전 AudioContext 미생성', a.supported === false && a.state === 'none', JSON.stringify(a));
 check('기본 소리 켜짐', a.muted === false);
 const version = await page.evaluate(() => document.querySelector('.home-note').innerText.replace(/\s+/g, ' '));
-check('빌드 버전 v0.3 반영', version.includes('v0.3'), version);
+check('빌드 버전 v0.4 반영', version.includes('v0.4'), version);
 const fabVisible = await page.evaluate(() => {
   const b = document.getElementById('btn-mute');
   return !!b && !b.classList.contains('hidden') && b.getBoundingClientRect().width > 20;

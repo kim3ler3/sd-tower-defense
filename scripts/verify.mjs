@@ -435,7 +435,7 @@ const evoDone = await page.evaluate(() => ({
 }));
 check('궁수 진화 실행', evoDone.evolved === true, JSON.stringify(evoDone));
 check('진화 비용 차감(180G)', s.gold === goldBeforeEvo - 180, `${goldBeforeEvo} → ${s.gold}`);
-check('진화 후 버튼 MAX 표시', evoDone.btn === 'MAX' && evoDone.disabled, `${evoDone.btn}/${evoDone.disabled}`);
+check('진화 후 진화강화 버튼 표시', evoDone.btn.startsWith('진화강화') && !evoDone.disabled, `${evoDone.btn}/${evoDone.disabled}`);
 const refundEvo = await page.evaluate(() => window.__sdtd.game.sellRefund(1));
 check('판매 환급 70% (진화 비용 포함)', refundEvo === Math.floor((70 + 60 + 110 + 180) * 0.7), String(refundEvo));
 await settleSheet('tower-sheet');
@@ -524,7 +524,7 @@ await page.evaluate(() => window.__sdtd.showScreen('codex'));
 await sleep(400);
 await shot('23-codex');
 const dexRows = await page.evaluate(() => document.querySelectorAll('.dex-row').length);
-check('도감 9종 표시', dexRows === 9, String(dexRows));
+check('도감 10종 표시(타워 5 + 적 5)', dexRows === 10, String(dexRows));
 
 await page.evaluate(() => window.__sdtd.showScreen('howto'));
 await sleep(300);
@@ -562,7 +562,12 @@ const layout = await page.evaluate(() => {
     .map((el) => `${el.tagName}.${String(el.className).slice(0, 26)}`);
   return { size: [r.width, r.height], scroll: [app.scrollWidth, app.scrollHeight], doc: [document.documentElement.scrollWidth, document.documentElement.scrollHeight], over };
 });
-check('390x844 레이아웃 고정', layout.size[0] === 390 && layout.size[1] === 844 && layout.doc[1] <= 844, `app ${layout.size} doc ${layout.doc}`);
+// 390x844 기준이지만 위아래 4px 여유를 두고 맞추므로 약간 작게(≈386×836) 그려진다.
+check(
+  '390x844 레이아웃 고정',
+  layout.size[0] > 380 && layout.size[0] <= 390 && layout.size[1] > 820 && layout.size[1] <= 844 && layout.doc[1] <= 844,
+  `app ${layout.size} doc ${layout.doc}`
+);
 check('화면 밖 넘침 없음', layout.over.length === 0, JSON.stringify(layout.over));
 check('콘솔 에러 없음', logs.length === 0, logs.slice(0, 4).join(' | '));
 
