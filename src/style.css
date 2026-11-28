@@ -36,6 +36,8 @@ html,
 body {
   margin: 0;
   height: 100%;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   overflow: hidden;
   background: radial-gradient(circle at 50% 0%, #1a1410 0%, #070605 55%, #030202 100%);
   color: var(--text);
