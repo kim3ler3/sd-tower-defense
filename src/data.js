@@ -2,7 +2,7 @@
 
 export const FIELD = { w: 390, h: 600 };
 
-export const TOWER_ORDER = ['archer', 'bomber', 'frost', 'sniper'];
+export const TOWER_ORDER = ['archer', 'bomber', 'frost', 'sniper', 'lurker'];
 
 export const TOWERS = {
   archer: {
@@ -24,12 +24,18 @@ export const TOWERS = {
       { dmg: 17, range: 106, interval: 0.5 },
       { dmg: 27, range: 113, interval: 0.44 },
     ],
-    // 3강(Lv.3) 이후 한 번 더: 진화(MAX)
+    // 3강(Lv.3) 이후: 진화 Lv.1 → Lv.2 → Lv.3(MAX) 3단계
     evolve: {
       cost: 180,
+      upCost: [220, 320],
       effect: '화살 2발 동시 발사',
       desc: '활시위를 두 번 당겨 화살 2발을 한꺼번에 쏴요. 두 발이 서로 다른 적을 노릴 수도 있어요.',
       stats: { dmg: 27, range: 118, interval: 0.44, shots: 2 },
+      tiers: [
+        { dmg: 27, range: 118, interval: 0.44, shots: 2 },
+        { dmg: 42, range: 126, interval: 0.4, shots: 2 },
+        { dmg: 64, range: 136, interval: 0.34, shots: 3 },
+      ],
     },
   },
   bomber: {
@@ -53,9 +59,15 @@ export const TOWERS = {
     ],
     evolve: {
       cost: 260,
+      upCost: [300, 420],
       effect: '폭발 범위 2배 (49 → 98)',
       desc: '폭탄이 터지는 범위가 2배로 커져요. 뭉쳐 오는 물량을 통째로 쓸어버려요.',
       stats: { dmg: 70, range: 128, interval: 1.1, splash: 98 },
+      tiers: [
+        { dmg: 70, range: 128, interval: 1.1, splash: 98 },
+        { dmg: 105, range: 136, interval: 1.0, splash: 118 },
+        { dmg: 158, range: 146, interval: 0.92, splash: 140 },
+      ],
     },
   },
   frost: {
@@ -79,9 +91,15 @@ export const TOWERS = {
     ],
     evolve: {
       cost: 240,
+      upCost: [280, 380],
       effect: '둔화 2배 (60% → 85%)',
       desc: '눈보라가 거세져 적을 최대 85%까지 느리게 만들고, 둔화가 더 오래가요.',
       stats: { dmg: 26, range: 116, interval: 0.85, splash: 52, slow: 0.85, slowDur: 2.8 },
+      tiers: [
+        { dmg: 26, range: 116, interval: 0.85, splash: 52, slow: 0.85, slowDur: 2.8 },
+        { dmg: 40, range: 124, interval: 0.78, splash: 62, slow: 0.85, slowDur: 3.2 },
+        { dmg: 62, range: 132, interval: 0.7, splash: 74, slow: 0.88, slowDur: 3.6 },
+      ],
     },
   },
   sniper: {
@@ -105,9 +123,48 @@ export const TOWERS = {
     ],
     evolve: {
       cost: 360,
+      upCost: [420, 560],
       effect: '사거리 1.5배 (230 → 345) · 2발 발사',
       desc: '별빛 탄환이 두 발씩 날아가고, 사거리가 1.5배로 늘어 맵 반대편까지 닿아요.',
       stats: { dmg: 150, range: 345, interval: 1.8, shots: 2 },
+      tiers: [
+        { dmg: 150, range: 345, interval: 1.8, shots: 2 },
+        { dmg: 235, range: 380, interval: 1.6, shots: 2 },
+        { dmg: 340, range: 420, interval: 1.4, shots: 3 },
+      ],
+    },
+  },
+  lurker: {
+    id: 'lurker',
+    name: '가시 두더지',
+    role: '일자 관통형',
+    desc: '땅속 가시 줄기를 일직선으로 솟구쳐, 길 위 앞뒤의 적을 한꺼번에 꿰뚫어요.',
+    icon: `${import.meta.env.BASE_URL}assets/icon-lurker.png`,
+    emoji: '🦔',
+    cost: 130,
+    upCost: [110, 190],
+    color: '#5fd6a8',
+    accent: '#2e9c78',
+    proj: 'spike',
+    magic: false,
+    splash: 0,
+    pierce: true,
+    levels: [
+      { dmg: 26, range: 168, interval: 1.7, width: 24, lines: 1 },
+      { dmg: 44, range: 180, interval: 1.55, width: 26, lines: 1 },
+      { dmg: 70, range: 192, interval: 1.45, width: 28, lines: 1 },
+    ],
+    evolve: {
+      cost: 300,
+      upCost: [320, 440],
+      effect: '가시 1줄 → 2줄 관통',
+      desc: '두 줄기 에메랄드 가시가 나란히 솟아, 두 갈래 길을 한 번에 꿰뚫어요.',
+      stats: { dmg: 96, range: 206, interval: 1.3, width: 30, lines: 2, spread: 22 },
+      tiers: [
+        { dmg: 96, range: 206, interval: 1.3, width: 30, lines: 2, spread: 22 },
+        { dmg: 150, range: 220, interval: 1.15, width: 32, lines: 2, spread: 26 },
+        { dmg: 228, range: 236, interval: 1.0, width: 36, lines: 2, spread: 30 },
+      ],
     },
   },
 };

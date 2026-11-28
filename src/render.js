@@ -696,6 +696,94 @@ function drawTowerBody(ctx, tw, t, def) {
     circle(ctx, 0, 0, 2.4);
     ctx.fill();
     ctx.restore();
+  } else if (tw.type === 'lurker') {
+    // 가시 두더지: 등가시 고슴도치 + 에메랄드 가시창
+    // 등 가시
+    ctx.fillStyle = '#8a5c3d';
+    for (let i = 0; i < 6; i += 1) {
+      const a = -2.62 + i * 0.31;
+      const bx = Math.cos(a) * 7.6;
+      const by = Math.sin(a) * 6.4 - 1.6;
+      ctx.beginPath();
+      ctx.moveTo(bx - 3.1, by + 3.2);
+      ctx.lineTo(bx + Math.cos(a) * 7.4, by + Math.sin(a) * 7.4 - 3.6);
+      ctx.lineTo(bx + 3.1, by + 3.2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // 몸통
+    const lg = ctx.createRadialGradient(-3, -4, 2, 0, 2, 14);
+    lg.addColorStop(0, '#dcae80');
+    lg.addColorStop(1, '#a9744c');
+    ctx.fillStyle = lg;
+    circle(ctx, 0, 2, 11.4);
+    ctx.fill();
+    ctx.strokeStyle = '#8d5f3f';
+    ctx.lineWidth = 1.3;
+    circle(ctx, 0, 2, 11.4);
+    ctx.stroke();
+    // 배
+    ctx.fillStyle = 'rgba(255,236,206,0.85)';
+    ctx.beginPath();
+    ctx.ellipse(0, 6.6, 6.6, 4.2, 0, 0, TAU);
+    ctx.fill();
+    // 귀
+    ctx.fillStyle = '#c08a5e';
+    for (const side of [-1, 1]) {
+      circle(ctx, side * 8.4, -6.2, 3.1);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffb9b0';
+    for (const side of [-1, 1]) {
+      circle(ctx, side * 8.4, -6.2, 1.6);
+      ctx.fill();
+    }
+    cuteFace(ctx, 0, -0.6, 1.0, { eye: '#43332b' });
+    // 코
+    ctx.fillStyle = '#e08a86';
+    circle(ctx, 0, 3.6, 1.9);
+    ctx.fill();
+    // 에메랄드 가시창
+    ctx.save();
+    ctx.rotate(Math.max(-1.0, Math.min(1.0, tw.angle)) * 0.55 - 0.45);
+    ctx.strokeStyle = '#8a6134';
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(4, 8);
+    ctx.lineTo(13, -6);
+    ctx.stroke();
+    // 창끝(에메랄드 결정)
+    const eg = ctx.createLinearGradient(9, -4, 19, -17);
+    eg.addColorStop(0, '#1f8f68');
+    eg.addColorStop(0.5, '#5fe6b0');
+    eg.addColorStop(1, '#c8ffe6');
+    ctx.fillStyle = eg;
+    ctx.beginPath();
+    ctx.moveTo(9.5, -3.4);
+    ctx.lineTo(13.4, -11.4);
+    ctx.lineTo(16.6, -3.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(13.4, -11.4);
+    ctx.lineTo(11.6, -18.4);
+    ctx.lineTo(15.6, -14.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(13.2, -11.6);
+    ctx.lineTo(14.6, -5.4);
+    ctx.stroke();
+    if (flash > 0) {
+      ctx.globalAlpha = flash * 0.7;
+      ctx.fillStyle = '#a8ffdd';
+      circle(ctx, 15, -12, 9 + flash * 4);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
   } else {
     // 별빛 저격수
     ctx.fillStyle = '#8f74c9';
@@ -826,6 +914,15 @@ function drawEvolveCrown(ctx, tw, t) {
   starPath(ctx, 0, y, 6, 4.2, 1.6, t * 0.7);
   ctx.fillStyle = '#fff8d8';
   ctx.fill();
+  // 진화 단계 핏 (Lv.1 · Lv.2 · Lv.3 MAX)
+  const tier = tw.evoLevel || 1;
+  for (let i = 0; i < 3; i += 1) {
+    const x = (i - 1) * 8.5;
+    const on = i < tier;
+    starPath(ctx, x, y + 14, 4, on ? 3.2 : 2.2, on ? 1.2 : 0.9, 0);
+    ctx.fillStyle = on ? (tier >= 3 ? '#ffef9c' : '#ffe38a') : 'rgba(255,255,255,0.28)';
+    ctx.fill();
+  }
 }
 
 // ---------------- 적 ----------------
@@ -1160,6 +1257,89 @@ function drawProjectile(ctx, p) {
   ctx.restore();
 }
 
+// ---------------- 가시 두더지: 솟아오르는 에메랄드 가시 줄기 ----------------
+const SPIKE_START = 17;
+
+function drawSpikeWave(ctx, s) {
+  const age = s.maxLife - Math.max(0, s.life);
+  const rise = Math.min(1, age / s.rise);
+  const ease = rise * rise * (3 - 2 * rise);
+  const tip = s.len * ease;
+  const fade = Math.min(1, Math.max(0, s.life) / 0.24);
+  const cos = Math.cos(s.angle);
+  const sin = Math.sin(s.angle);
+  const nx = Math.cos(s.angle + Math.PI / 2);
+  const ny = Math.sin(s.angle + Math.PI / 2);
+
+  for (const off of s.offsets) {
+    const ox = s.x + nx * off;
+    const oy = s.y + ny * off;
+
+    // 땅이 갈리진 자국
+    ctx.save();
+    ctx.globalAlpha = 0.32 * fade;
+    ctx.strokeStyle = '#6b4a33';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    ctx.moveTo(ox + cos * SPIKE_START, oy + sin * SPIKE_START);
+    ctx.lineTo(ox + cos * tip, oy + sin * tip);
+    ctx.stroke();
+    ctx.restore();
+
+    // 가시들 (뿌리에서 끝으로 차례차례 솟아오른다)
+    const step = 12.5;
+    const count = Math.floor((tip - SPIKE_START) / step);
+    for (let i = 0; i <= count; i += 1) {
+      const d = i * step + SPIKE_START;
+      if (d > tip) break;
+      const px = ox + cos * d;
+      const py = oy + sin * d;
+      const local = Math.min(1, (tip - d) / 26);
+      const wob = Math.sin(s.seed + i * 1.7);
+      const h = (9 + ((i * 5 + s.seed) % 4) * 2.4 + wob * 1.6) * (0.4 + local * 0.6);
+      const w = 3.2 + ((i + s.seed) % 3) * 0.6;
+      ctx.globalAlpha = fade;
+      // 그림자
+      ctx.fillStyle = 'rgba(60,90,70,0.16)';
+      ctx.beginPath();
+      ctx.ellipse(px, py + 2, w * 1.5, 2.2, 0, 0, TAU);
+      ctx.fill();
+      // 가시 몸통
+      ctx.fillStyle = '#2fbf8e';
+      ctx.beginPath();
+      ctx.moveTo(px - w, py + 2.5);
+      ctx.lineTo(px + cos * 2, py - h);
+      ctx.lineTo(px + w, py + 2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(12,92,68,0.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // 빛나는 모서기
+      ctx.strokeStyle = 'rgba(205,255,232,0.9)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(px - w * 0.3, py + 0.8);
+      ctx.lineTo(px + cos * 1.4, py - h * 0.72);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // 끝부분 발광
+    if (ease > 0.15) {
+      const gx = ox + cos * tip;
+      const gy = oy + sin * tip;
+      const g2 = ctx.createRadialGradient(gx, gy, 0, gx, gy, 16);
+      g2.addColorStop(0, `rgba(150,255,215,${0.5 * fade})`);
+      g2.addColorStop(1, 'rgba(120,240,190,0)');
+      ctx.fillStyle = g2;
+      circle(ctx, gx, gy, 16);
+      ctx.fill();
+    }
+  }
+}
+
 function drawEffects(ctx, game, t) {
   // 링
   for (const r of game.rings) {
@@ -1310,6 +1490,9 @@ export function drawGame(ctx, game, bg, t, scale) {
     .filter((o) => o.tw)
     .sort((a, b) => a.tw.y - b.tw.y);
   for (const o of towerOrder) drawTower(ctx, o.tw, t, game.selectedTower === o.i);
+
+  // 가시 줄기 (타워보다 위, 적보다 아래)
+  for (const s of game.spikes) drawSpikeWave(ctx, s);
 
   // 적 (y 정렬)
   const enemies = [...game.enemies].sort((a, b) => a.y - b.y);

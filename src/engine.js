@@ -66,6 +66,7 @@ export class Game {
     this.rings = [];
     this.texts = [];
     this.beams = [];
+    this.spikes = [];
     this.effects = [];
     this.toasts = [];
 
@@ -303,16 +304,29 @@ export class Game {
     const def = TOWERS[tw.type];
     const base = def.levels[tw.level];
     const evolved = !!tw.evolved && !!def.evolve;
-    const st = evolved ? { ...base, ...def.evolve.stats } : base;
+    let st = base;
+    if (evolved) {
+      // 진화 Lv.1 → Lv.2 → Lv.3(MAX) 단계별 수치
+      const tiers = def.evolve.tiers || [def.evolve.stats];
+      const ti = Math.min(tiers.length - 1, Math.max(0, (tw.evoLevel || 1) - 1));
+      st = { ...base, ...tiers[ti] };
+    }
     const shots = st.shots || 1;
+    const lines = st.lines || 1;
     return {
       def,
       st,
       shots,
+      lines,
       evolved,
+      evoLevel: evolved ? tw.evoLevel || 1 : 0,
+      evoMax: def.evolve ? (def.evolve.tiers ? def.evolve.tiers.length : 1) : 0,
       dps: (st.dmg * shots) / st.interval,
       splash: st.splash || def.splash || 0,
       magic: def.magic,
+      pierce: !!def.pierce,
+      width: st.width || 0,
+      spread: st.spread || 0,
     };
   }
 
@@ -362,6 +376,11 @@ export class Game {
 
   fireTower(tw, st, target) {
     const { def, splash, magic, shots, evolved } = this.towerStats(tw);
+    // 럴커형(가시 두더지): 일직선으로 땅속 가시 줄기를 솟구켜 경로 위의 적을 모두 관통한다.
+    if (def.pierce) {
+      this.fireSpike(tw, st, target);
+      return;
+    }
     const speed = PROJECTILE_SPEED[def.proj] || 400;
     const baseAngle = Math.atan2(target.y - (tw.y - 12), target.x - tw.x);
     // 진화한 궁수·저격수는 2발: 두 번째 탄환은 사거리 안의 가장 가까운 다른 적을 노린다.
@@ -404,6 +423,76 @@ export class Game {
       this.burst(sx, sy, def.color, shots > 1 ? 2 : 3, 40);
     }
     sfx(`fire:${def.proj}`);
+  }
+
+  // ---------- 가시 두더지: 일자 관통 ----------
+  fireSpike(tw, st, target) {
+    const { def, evolved, lines, width, spread } = this.towerStats(tw);
+    const angle = Math.atan2(target.y - tw.y, target.x - tw.x);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const len = st.range;
+    const ox = tw.x;
+    const oy = tw.y + 2;
+
+    // 줄기 오프셋 (1줄은 0, 진화하면 좌우 평행 2줄)
+    const offsets = [];
+    for (let i = 0; i < lines; i += 1) offsets.push((i - (lines - 1) / 2) * spread);
+
+    // 경로 폭 안의 앞뒤 여러 적을 동시에 관통
+    let hitCount = 0;
+    for (const e of [...this.enemies]) {
+      if (e.dead) continue;
+      const dx = e.x - ox;
+      const dy = e.y - oy;
+      const along = dx * cos + dy * sin;
+      if (along < -4 || along > len + e.r) continue;
+      const perp = Math.abs(-dx * sin + dy * cos);
+      let inside = false;
+      for (const off of offsets) {
+        if (Math.abs(perp - Math.abs(off)) <= width * 0.5 + e.r * 0.7) {
+          inside = true;
+          break;
+        }
+      }
+      if (!inside) continue;
+      hitCount += 1;
+      this.damageEnemy(e, st.dmg, def.magic);
+      this.burst(e.x, e.y, '#7ef0c0', 5, 80);
+    }
+    if (hitCount > 0) sfx('hit:spike');
+    else sfx('fire:spike');
+
+    this.spikes.push({
+      x: ox,
+      y: oy,
+      angle,
+      len,
+      offsets,
+      width,
+      evolved,
+      color: def.color,
+      dark: def.accent,
+      hits: hitCount,
+      life: 0.62,
+      maxLife: 0.62,
+      rise: 0.26,
+      seed: tw.slot * 17 + 3,
+    });
+    for (const off of offsets) {
+      const px = Math.cos(angle + Math.PI / 2) * off;
+      const py = Math.sin(angle + Math.PI / 2) * off;
+      this.beams.push({
+        x1: ox + px + cos * 17,
+        y1: oy + py + sin * 17,
+        x2: ox + px + cos * len,
+        y2: oy + py + sin * len,
+        life: 0.26,
+        maxLife: 0.26,
+        color: '120,240,190',
+      });
+    }
+    this.burst(ox + cos * 14, oy + sin * 14, def.color, 7, 90);
   }
 
   updateProjectiles(dt) {
@@ -554,6 +643,9 @@ export class Game {
     for (const b of this.beams) b.life -= dt;
     this.beams = this.beams.filter((b) => b.life > 0);
 
+    for (const s of this.spikes) s.life -= dt;
+    this.spikes = this.spikes.filter((s) => s.life > 0);
+
     for (const t of this.toasts) t.life -= dt;
     this.toasts = this.toasts.filter((t) => t.life > 0);
   }
@@ -628,6 +720,7 @@ export class Game {
   upgradeTower(slotIdx) {
     const tw = this.towers[slotIdx];
     if (!tw) return false;
+    if (tw.evolved) return this.tierUpTower(slotIdx);
     const def = TOWERS[tw.type];
     if (tw.level >= def.levels.length - 1) return false;
     const cost = def.upCost[tw.level];
@@ -663,6 +756,49 @@ export class Game {
     return TOWERS[tw.type].evolve.cost;
   }
 
+  // 진화 후 추가 강화 단계 수 (진화 Lv.1 → Lv.2 → Lv.3 MAX)
+  evoTierMax(tw) {
+    const def = TOWERS[tw.type];
+    if (!def.evolve) return 0;
+    return def.evolve.tiers ? def.evolve.tiers.length : 1;
+  }
+
+  canTierUp(tw) {
+    if (!tw || !tw.evolved) return false;
+    return (tw.evoLevel || 1) < this.evoTierMax(tw);
+  }
+
+  tierUpCost(tw) {
+    if (!tw || !tw.evolved) return 0;
+    const ups = TOWERS[tw.type].evolve.upCost || [];
+    const i = (tw.evoLevel || 1) - 1;
+    return i >= 0 && i < ups.length ? ups[i] : 0;
+  }
+
+  tierUpTower(slotIdx) {
+    const tw = this.towers[slotIdx];
+    if (!tw || !tw.evolved || !this.canTierUp(tw)) return false;
+    const def = TOWERS[tw.type];
+    const cost = this.tierUpCost(tw);
+    if (this.gold < cost) {
+      this.toast('골드가 부족해요!', '#e2685f');
+      return false;
+    }
+    this.gold -= cost;
+    this.stats.spent += cost;
+    tw.invested += cost;
+    tw.evoLevel = (tw.evoLevel || 1) + 1;
+    tw.tierAt = this.time;
+    const maxed = tw.evoLevel >= this.evoTierMax(tw);
+    this.rings.push({ x: tw.x, y: tw.y, r: 5, maxR: maxed ? 82 : 62, life: 0.72, maxLife: 0.72, color: '#ffd166', width: 5 });
+    this.rings.push({ x: tw.x, y: tw.y, r: 3, maxR: 44, life: 0.5, maxLife: 0.5, color: def.color, width: 4 });
+    this.burst(tw.x, tw.y - 8, '#ffe08a', 20, 140);
+    this.burst(tw.x, tw.y - 8, def.color, 12, 110);
+    sfx('upgrade');
+    this.toast(maxed ? `${def.name} 진화 Lv.${tw.evoLevel} MAX!` : `${def.name} 진화 Lv.${tw.evoLevel} 강화!`, '#b9791a');
+    return true;
+  }
+
   evolveTower(slotIdx) {
     const tw = this.towers[slotIdx];
     if (!tw) return false;
@@ -677,6 +813,7 @@ export class Game {
     this.stats.spent += cost;
     tw.invested += cost;
     tw.evolved = true;
+    tw.evoLevel = 1;
     tw.evolveAt = this.time;
     this.rings.push({ x: tw.x, y: tw.y, r: 6, maxR: 74, life: 0.85, maxLife: 0.85, color: '#ffd166', width: 6 });
     this.rings.push({ x: tw.x, y: tw.y, r: 3, maxR: 46, life: 0.6, maxLife: 0.6, color: '#fff6cf', width: 4 });

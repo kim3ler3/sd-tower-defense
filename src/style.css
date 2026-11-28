@@ -40,16 +40,19 @@ body {
 }
 
 body {
-  display: grid;
-  place-items: center;
+  display: block;
 }
 
 #app {
-  position: relative;
+  /* 어떤 화면·비율에서도 하단이 잘리지 않게 JS(fit)가 화면 정중앙에 고정하고 배율을 맞춘다 */
+  position: fixed;
+  left: 50%;
+  top: 50%;
   width: 390px;
   height: 844px;
   overflow: hidden;
   transform-origin: center center;
+  transform: translate(-50%, -50%);
   background: var(--cream);
   border-radius: 30px;
   box-shadow: 0 28px 70px rgba(110, 85, 70, 0.28);
@@ -311,8 +314,8 @@ p {
 }
 
 .friend img {
-  width: 46px;
-  height: 46px;
+  width: 42px;
+  height: 42px;
   object-fit: contain;
 }
 
@@ -868,14 +871,15 @@ p {
 }
 
 .build-cards {
-  display: flex;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
   flex: 1;
 }
 
 .build-card {
-  flex: 1;
-  border-radius: 16px;
+  min-width: 0;
+  border-radius: 14px;
   background: #fff;
   border: 2px solid rgba(140, 115, 95, 0.14);
   box-shadow: 0 3px 0 rgba(150, 120, 100, 0.13);
@@ -884,21 +888,23 @@ p {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  padding: 4px 2px;
+  padding: 4px 1px;
   position: relative;
   overflow: hidden;
 }
 
 .build-card img {
-  width: 46px;
-  height: 46px;
+  width: 42px;
+  height: 42px;
   object-fit: contain;
 }
 
 .build-card .bc-name {
-  font-size: 10.5px;
+  font-size: 10px;
   color: #6b5645;
   white-space: nowrap;
+  text-align: center;
+  line-height: 1.12;
 }
 
 .build-card .bc-cost {
@@ -1257,6 +1263,11 @@ p {
   color: #c08a1e;
   font-weight: 400;
   margin-right: 3px;
+}
+
+.dex-evo i {
+  font-style: normal;
+  color: #8a7bb0;
 }
 
 .dex-row img {

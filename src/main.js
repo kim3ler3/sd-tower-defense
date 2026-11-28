@@ -37,6 +37,7 @@ const dexRows = (list, kind) =>
               `공격력 ${d.levels[0].dmg}~${d.levels[2].dmg}`,
               `사거리 ${d.levels[0].range}`,
               d.splash ? `범위 ${d.levels[2].splash || d.splash}` : '',
+              d.pierce ? `일자 관통 ${d.levels[0].lines || 1}줄` : '',
               d.levels[0].slow ? `둔화 ${Math.round(d.levels[0].slow * 100)}~${Math.round(d.levels[2].slow * 100)}%` : '',
               d.magic ? '마법 피해' : '물리 피해',
               d.evolve ? `진화 ${d.evolve.cost}G` : '',
@@ -55,7 +56,7 @@ const dexRows = (list, kind) =>
           <h4>${d.name}${kind === 'enemy' ? '' : `<span>${d.role}</span>`}</h4>
           <p>${kind === 'tower' ? d.desc : d.note}</p>
           <div class="dex-meta">${meta.filter(Boolean).map((m) => `<span>${m}</span>`).join('')}</div>
-          ${kind === 'tower' && d.evolve ? `<p class="dex-evo"><b>★ 진화</b> ${d.evolve.effect} — ${d.evolve.desc}</p>` : ''}
+          ${kind === 'tower' && d.evolve ? `<p class="dex-evo"><b>★ 진화</b> ${d.evolve.effect} — ${d.evolve.desc}<br><i>진화 후에도 Lv.1 → Lv.2 → Lv.3(MAX)까지 3단계 더 강화할 수 있어요.</i></p>` : ''}
         </div>
       </div>`;
     })
@@ -84,7 +85,7 @@ app.innerHTML = `
       </div>
       <div class="home-note">
         <b>뽑기, 랜덤 없음</b> | 배치와 타이밍, 타워 상성으로만 승부해요<br>
-        프로토타입 v0.3 | 스테이지 3종, 웨이브 10, 진화, 사운드
+        프로토타입 v0.4 | 스테이지 3종, 웨이브 10, 진화 후 3단계 강화, 사운드
       </div>
     </div>
   </section>
@@ -186,7 +187,7 @@ app.innerHTML = `
       <h2>타워 도감</h2>
     </div>
     <div class="scroll-body" id="codex-body">
-      <div class="section-title">타워 4종</div>
+      <div class="section-title">타워 5종</div>
       ${dexRows(TOWER_ORDER, 'tower')}
       <div class="section-title">적 5종</div>
       ${dexRows(ENEMY_ORDER, 'enemy')}
@@ -202,7 +203,7 @@ app.innerHTML = `
     <div class="scroll-body">
       <div class="howto-step"><div class="num">1</div><div><b>빈 슬롯을 탭해 타워를 세워요</b><p>길가의 점선 동그라미가 타워 자리예요. 4종 중 골드에 맞는 타워를 고르세요.</p></div></div>
       <div class="howto-step"><div class="num">2</div><div><b>길을 따라오는 적을 막아요</b><p>적을 쓰러뜨리면 골드를 얻고, 끝까지 보내면 하트가 줄어요. 하트 0이면 패배!</p></div></div>
-      <div class="howto-step"><div class="num">3</div><div><b>타워를 탭해 강화 · 진화</b><p>최대 3레벨까지 강화되고, 3레벨을 찍으면 한 번 더 <b>진화(MAX)</b>할 수 있어요. 진화하면 타워마다 고유 능력이 열려요. 판매하면 투자한 골드의 70%를 돌려받아요.</p></div></div>
+      <div class="howto-step"><div class="num">3</div><div><b>타워를 탭해 강화 · 진화</b><p>최대 3레벨까지 강화되고, 3레벨을 찍으면 <b>진화</b>할 수 있어요. 진화하면 타워마다 고유 능력이 열리고, 그 뒤에도 <b>진화 Lv.1 → Lv.2 → Lv.3(MAX)</b>까지 3단계 더 강화돼요. 판매하면 투자한 골드의 70%를 돌려받아요.</p></div></div>
       <div class="howto-step"><div class="num">4</div><div><b>다음 웨이브를 미리 보고 일찍 불러요</b><p>오른쪽 버튼으로 다음 웨이브를 앞당기면, 남은 준비 시간만큼 보너스 골드를 받아요.</p></div></div>
       <div class="howto-step"><div class="num">5</div><div><b>스킬은 타이밍이 전부</b><p>별똥별은 위치를 지정해 광역 피해, 얼음 마법은 모든 적을 3.5초 얼려요. 쿨타임을 확인하세요.</p></div></div>
       <div class="tip"><b>운빨 0%</b> — 뽑기, 치명타 확률, 랜덤 드롭이 없어요. 모든 피해량과 적 구성이 고정이라, 배치와 업그레이드 순서, 스킬 타이밍만으로 승부가 갈려요. 배속 버튼은 1x → 2x → 3x로 돌아가요.</div>
@@ -261,12 +262,61 @@ function showScreen(name) {
   }
 }
 
-function fit() {
-  const s = Math.min(window.innerWidth / 390, window.innerHeight / 844, 1.3);
-  app.style.transform = `scale(${s})`;
+// 어떤 화면·비율(폴드 펼친 화면, 브라우저 툴바 포함 높이)에서도 하단이 잘리지 않게 맞춘다.
+// innerWidth/visualViewport/clientHeight 중 가장 작은 값을 써서 "넘치지 않는 쪽"으로만 맞춘다.
+function viewportMetrics() {
+  const de = document.documentElement;
+  const vv = window.visualViewport;
+  const candW = [window.innerWidth || 0, de ? de.clientWidth || 0 : 0, vv ? Math.round(vv.width) : 0].filter((n) => n > 0);
+  const candH = [window.innerHeight || 0, de ? de.clientHeight || 0 : 0, vv ? Math.round(vv.height) : 0].filter((n) => n > 0);
+  return {
+    w: Math.max(240, Math.min(...candW) || 390),
+    h: Math.max(320, Math.min(...candH) || 844),
+    ox: vv ? vv.offsetLeft : 0,
+    oy: vv ? vv.offsetTop : 0,
+  };
 }
+
+function fit() {
+  const { w: vw, h: vh, ox: offX, oy: offY } = viewportMetrics();
+  // 위아래 4px씩 여유를 남겨 상단 헤더·하단 컨트롤이 1px도 잘리지 않게 한다.
+  const s = Math.max(0.2, Math.min(vw / 390, (vh - 8) / 844, 1.35));
+  const left = Math.round((offX + vw / 2) * 100) / 100;
+  const top = Math.round((offY + vh / 2) * 100) / 100;
+  const key = `${left}|${top}|${Math.round(s * 10000)}`;
+  if (key === lastFitKey) return;
+  lastFitKey = key;
+  app.style.left = `${left}px`;
+  app.style.top = `${top}px`;
+  app.style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+
+// resize 이벤트는 새 크기가 반영되기 전 값으로 올 수 있어 몇 번 더 맞춘다.
+function scheduleFit() {
+  lastFitKey = null;
+  requestAnimationFrame(fit);
+  setTimeout(fit, 120);
+  setTimeout(fit, 480);
+}
+
+let lastFitKey = null;
+
 fit();
-window.addEventListener('resize', fit);
+window.addEventListener('resize', scheduleFit);
+window.addEventListener('orientationchange', () => scheduleFit());
+window.addEventListener('pageshow', () => scheduleFit());
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', scheduleFit);
+  window.visualViewport.addEventListener('scroll', () => {
+    lastFitKey = null;
+    fit();
+  });
+}
+// 모바일 브라우저 툴바가 접힐/펼쳐질 때 한 번 더 맞춘다.
+setTimeout(fit, 60);
+setTimeout(fit, 420);
+// 이벤트를 놓치는 경우(일부 모바일 브라우저·화면 분할)를 대비해 주기적으로도 확인한다.
+setInterval(fit, 250);
 
 // ---------- 스테이지 목록 ----------
 const stageList = document.getElementById('stage-list');
@@ -585,19 +635,22 @@ function syncSheets() {
   if (!towerOpen) return;
 
   const tw = game.towers[game.selectedTower];
-  const { def, st, dps, splash } = game.towerStats(tw);
-  const isMax = tw.level >= def.levels.length - 1;
-  const upCost = isMax ? 0 : def.upCost[tw.level];
-  const upText = isMax ? '최고 레벨' : `강화 ${upCost}G`;
-  if (sheetCache.upText !== upText || sheetCache.max !== isMax) {
+  const { def, st, dps, splash, evolved, evoLevel, evoMax, pierce, lines } = game.towerStats(tw);
+  const preMax = tw.level >= def.levels.length - 1;
+  const tierMax = evoMax || 1;
+  const tierMaxed = !!evolved && evoLevel >= tierMax;
+  const upCost = evolved ? (tierMaxed ? 0 : game.tierUpCost(tw)) : preMax ? 0 : def.upCost[tw.level];
+  const canUp = evolved ? !tierMaxed : !preMax;
+  const upText = !canUp ? (evolved ? '최고 강화' : '진화 대기') : `${evolved ? '진화강화' : '강화'} ${upCost}G`;
+  if (sheetCache.upText !== upText || sheetCache.max !== !canUp) {
     const btn = document.getElementById('ts-up');
     btn.textContent = upText;
-    btn.classList.toggle('max', isMax);
-    btn.style.opacity = !isMax && game.gold < upCost ? '0.55' : '1';
+    btn.classList.toggle('max', !canUp);
+    btn.style.opacity = canUp && game.gold < upCost ? '0.55' : '1';
     sheetCache.upText = upText;
-    sheetCache.max = isMax;
+    sheetCache.max = !canUp;
   }
-  const lv = `Lv.${tw.level + 1}`;
+  const lv = evolved ? `★ 진화 Lv.${evoLevel}${tierMaxed ? ' (MAX)' : ''}` : `Lv.${tw.level + 1}`;
   if (sheetCache.lv !== lv) {
     document.getElementById('ts-lv').textContent = lv;
     sheetCache.lv = lv;
@@ -617,25 +670,38 @@ function syncSheets() {
     document.getElementById('ts-range').textContent = rangeTxt;
     sheetCache.range = rangeTxt;
   }
-  const trait = st.slow ? `둔화 ${Math.round(st.slow * 100)}%` : splash ? `광역 ${splash}` : '단일';
+  const trait = pierce
+    ? `관통 ${lines}줄`
+    : st.slow
+      ? `둔화 ${Math.round(st.slow * 100)}%`
+      : splash
+        ? `광역 ${splash}`
+        : '단일';
   if (sheetCache.trait !== trait) {
     document.getElementById('ts-trait').textContent = trait;
+    document.getElementById('ts-trait').style.fontSize = pierce ? '11px' : '12px';
     sheetCache.trait = trait;
   }
-  // 진화 (3강 이후 한 번)
-  const evoOpen = tw.level >= def.levels.length - 1;
-  const evoDone = !!tw.evolved;
-  const evoKey = `${tw.type}|${evoOpen}|${evoDone}|${game.gold >= def.evolve.cost}`;
+  // 진화 (3강 이후) → 진화 Lv.1 → Lv.2 → Lv.3(MAX)
+  const evoOpen = preMax || evolved;
+  const nextCost = evolved ? game.tierUpCost(tw) : def.evolve.cost;
+  const evoKey = `${tw.type}|${evoOpen}|${evolved}|${evoLevel}|${tierMaxed}|${game.gold >= nextCost}`;
   if (sheetCache.evo !== evoKey) {
     const row = document.getElementById('ts-evo');
     row.classList.toggle('show', evoOpen);
-    row.classList.toggle('done', evoDone);
-    document.getElementById('ts-evo-title').textContent = evoDone ? '★ 진화 완료 (MAX)' : '★ 진화 가능!';
-    document.getElementById('ts-evo-desc').textContent = def.evolve.effect;
+    row.classList.toggle('done', evolved);
+    document.getElementById('ts-evo-title').textContent = evolved
+      ? `★ 진화 Lv.${evoLevel}${tierMaxed ? ' (MAX)' : ''}`
+      : '★ 진화 가능!';
+    document.getElementById('ts-evo-desc').textContent = evolved
+      ? tierMaxed
+        ? `${def.evolve.effect} · 더 강화할 수 없어요`
+        : `${def.evolve.effect} · 다음 ${nextCost}G`
+      : `${def.evolve.effect} · ${nextCost}G`;
     const evoBtn = document.getElementById('ts-evolve');
-    evoBtn.textContent = evoDone ? 'MAX' : `진화 ${def.evolve.cost}G`;
-    evoBtn.disabled = evoDone;
-    evoBtn.style.opacity = !evoDone && game.gold < def.evolve.cost ? '0.55' : '1';
+    evoBtn.textContent = tierMaxed ? 'MAX' : evolved ? `진화강화 ${nextCost}G` : `진화 ${nextCost}G`;
+    evoBtn.disabled = !!tierMaxed;
+    evoBtn.style.opacity = !tierMaxed && game.gold < nextCost ? '0.55' : '1';
     sheetCache.evo = evoKey;
   }
   if (sheetCache.target !== tw.targeting) {
@@ -683,7 +749,11 @@ document.getElementById('ts-up').addEventListener('click', () => {
 
 document.getElementById('ts-evolve').addEventListener('click', () => {
   if (!game || game.selectedTower < 0) return;
-  game.evolveTower(game.selectedTower);
+  const tw = game.towers[game.selectedTower];
+  if (!tw) return;
+  // 진화 전에는 진화, 진화 후에는 진화 단계 강화(Lv.1→2→3 MAX)
+  if (tw.evolved) game.upgradeTower(game.selectedTower);
+  else game.evolveTower(game.selectedTower);
   sheetCache.evo = null;
   syncSheets();
   syncHud();
@@ -855,6 +925,7 @@ window.__sdtd = {
   audioReset: resetDebugPlays,
   audioSfx: sfx,
   audioToggle: toggleMuted,
+  fit,
 };
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {

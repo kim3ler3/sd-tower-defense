@@ -698,6 +698,16 @@ const SFX = {
       noise(c, t, { type: 'highpass', freq: 5000, dur: 0.045, gain: 0.016 * g, dest: d });
     },
   },
+  // 가시 두더지 — 땅을 박차고 가시가 솟는 소리
+  'fire:spike': {
+    cd: 0.14,
+    pri: 1,
+    play: (c, t, d, g) => {
+      tone(c, t, { freq: 185, end: 68, dur: 0.17, type: 'triangle', gain: 0.075 * g, dest: d, filter: 720 });
+      noise(c, t, { type: 'bandpass', freq: 620, freqEnd: 2600, q: 1.2, dur: 0.24, gain: 0.052 * g, dest: d, attack: 0.035 });
+      tone(c, t + 0.055, { freq: 480, end: 920, dur: 0.15, type: 'sawtooth', gain: 0.018 * g, dest: d, filter: 1900 });
+    },
+  },
 
   // ---- 타격음 (손맛의 핵심) ----
   'hit:arrow': {
@@ -734,6 +744,32 @@ const SFX = {
       tone(c, t, { freq: 2100, dur: 0.045, type: 'square', gain: 0.038 * g, dest: d, filter: 4200 });
       noise(c, t, { type: 'highpass', freq: 4200, dur: 0.07, gain: 0.075 * g, dest: d });
       tone(c, t, { freq: 1200, end: 2500, dur: 0.09, type: 'sine', gain: 0.024 * g, dest: d });
+    },
+  },
+  // 가시 관통 타격 — 우지직, 다다닥 (여러 마리 동시 관통)
+  'hit:spike': {
+    cd: 0.07,
+    pri: 1,
+    play: (c, t, d, g) => {
+      tone(c, t, { freq: 125, end: 58, dur: 0.15, type: 'sine', gain: 0.06 * g, dest: d });
+      for (let i = 0; i < 4; i += 1) {
+        noise(c, t + i * 0.035, {
+          type: 'highpass',
+          freq: 2500 + i * 750,
+          dur: 0.038,
+          gain: (0.058 - i * 0.009) * g,
+          dest: d,
+        });
+        tone(c, t + i * 0.035, {
+          freq: 1450 + i * 240,
+          end: 680,
+          dur: 0.042,
+          type: 'square',
+          gain: 0.017 * g,
+          dest: d,
+          filter: 4300,
+        });
+      }
     },
   },
   kill: {
