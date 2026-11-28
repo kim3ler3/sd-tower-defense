@@ -105,6 +105,29 @@ check('카드 폭 55px 이상 (터치 가능)', build.rects.every((r) => r.w >= 
 await page.screenshot({ path: `${OUT}/${live ? 'live' : 'local'}-build-sheet5.png` });
 console.log(`SHOT ${live ? 'live' : 'local'}-build-sheet5`);
 
+// 시트에서 가시 두더지 카드를 실제로 탭해 건설되는지 (API 우회 아님)
+await page.evaluate(() => {
+  const g = window.__sdtd.game;
+  g.paused = true;
+  g.selectedSlot = 1;
+  window.__sdtd.syncAll();
+});
+await sleep(220);
+await page.click('.build-card[data-build="lurker"]');
+await sleep(220);
+const tapped = await page.evaluate(() => {
+  const g = window.__sdtd.game;
+  return { type: g.towers[1] ? g.towers[1].type : null, gold: g.gold, sheet: document.getElementById('build-sheet').classList.contains('open') };
+});
+check('건설 시트 탭으로 가시 두더지 건설', tapped.type === 'lurker' && tapped.gold === 90 && !tapped.sheet, JSON.stringify(tapped));
+await page.evaluate(() => {
+  const g = window.__sdtd.game;
+  g.selectedTower = 1;
+  g.sellTower(1);
+  g.selectedTower = -1;
+  g.gold = 220;
+});
+
 // ---------- 3) 엔진: 1줄 관통 → 진화 2줄 → 진화 3단계 ----------
 const engine = await page.evaluate(() => {
   const g = window.__sdtd.game;
