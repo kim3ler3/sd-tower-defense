@@ -1662,7 +1662,8 @@ button {
 
 .login-rewards {
   margin-top: 10px;
-  font-size: 9.5px;
+  font-size: 9px;
+  letter-spacing: -0.2px;
   line-height: 1.5;
   color: var(--dim);
   border-top: 1px solid var(--line-soft);

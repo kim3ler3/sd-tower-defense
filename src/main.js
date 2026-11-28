@@ -319,7 +319,8 @@ function showScreen(name) {
   });
   const inGame = name === 'game';
   const fab = document.getElementById('btn-mute');
-  if (fab) fab.classList.toggle('hidden', inGame);
+  // 홈에서만 떠 있는 음소거 버튼(다른 화면의 헤더·금전 표시를 가리지 않게)
+  if (fab) fab.classList.toggle('hidden', name !== 'home');
   if (inGame) {
     playMusic('battle');
     duckMusic(false);
