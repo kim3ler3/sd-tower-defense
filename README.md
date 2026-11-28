@@ -60,8 +60,22 @@ scripts/verify.mjs  로컬 headless Chromium 검증 하네스 (390×844)
 `node scripts/verify.mjs` — 390×844 모바일 뷰포트에서 실제 브라우저로 홈 → 스테이지 선택 → 건설 → 웨이브 → 강화/타겟/스킬 → 승리/패배 → 스테이지 2·3 → 도감/일시정지까지 35개 항목을 확인하고
 `browser/sd-tower-defense-2026-11-28/`에 스크린샷을 남깁니다.
 
+## 배포 (GitHub Pages)
+
+- 플레이 링크: **https://kim3ler3.github.io/sd-tower-defense/**
+- 호스팅: `gh-pages` 브랜치의 `dist/` 산출물 (Pages 설정: branch `gh-pages` / `/`)
+- `vite.config.js`의 `base`는 `/sd-tower-defense/` — 에셋 경로는 `import.meta.env.BASE_URL`을 거치므로
+  저장소 이름을 바꾸면 `base`만 고치면 됩니다.
+
+빌드·재배포:
+
+```bash
+npm run build
+git subtree push --prefix dist origin gh-pages      # 또는 dist만 새 브랜치로 커밋해 push
+```
+
 ## 다음 단계 후보
 
 - 사운드/BGM, 타워 4종 특수 능력(관통·연쇄 등), 웨이브 저장/이어하기
 - 스테이지별 보스 패턴, 무한 모드, 별점 기반 해금
-- GitHub Pages/Firebase 배포 (아직 하지 않음 — 로컬 검증만)
+- GitHub Actions 자동 배포 (현재 연결 권한에 `workflows` 권한이 없어 `.github/workflows`를 올릴 수 없음 → 권한 추가 후 워크플로 사용)
