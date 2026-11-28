@@ -9,6 +9,7 @@ const ROOT = '/workspace/drafts/sd-tower-defense/dist';
 const OUT = '/workspace/browser/sd-tower-defense-audio-2026-11-28';
 const PORT = 5313;
 const URL = process.env.SDTD_URL || `http://127.0.0.1:${PORT}/sd-tower-defense/`;
+const live = !!process.env.SDTD_URL;
 fs.mkdirSync(OUT, { recursive: true });
 
 const MIME = {
@@ -80,6 +81,8 @@ await sleep(400);
 let a = await audio();
 check('첫 제스처 전 AudioContext 미생성', a.supported === false && a.state === 'none', JSON.stringify(a));
 check('기본 소리 켜짐', a.muted === false);
+const version = await page.evaluate(() => document.querySelector('.home-note').innerText.replace(/\s+/g, ' '));
+check('빌드 버전 v0.3 반영', version.includes('v0.3'), version);
 const fabVisible = await page.evaluate(() => {
   const b = document.getElementById('btn-mute');
   return !!b && !b.classList.contains('hidden') && b.getBoundingClientRect().width > 20;
@@ -140,6 +143,32 @@ check('전투 화면 상단 음소거 버튼', uiGame.fabHidden === true && uiGa
 check('일시정지 창 음소거 버튼', uiGame.pauseMute === true);
 const battleRms = await rmsPeak(1400);
 check('전투 BGM 실제 소리 출력(RMS>0.002)', battleRms > 0.002, `rms=${battleRms}`);
+
+// 6-1) 전투 상단 버튼 · 일시정지 창 버튼도 같은 토글에 연결
+await page.click('#btn-mute-game');
+await sleep(250);
+let tg = await audio();
+check('전투 상단 음소거 동작', tg.muted === true && tg.masterVolume <= 0.002, JSON.stringify({ muted: tg.muted, vol: tg.masterVolume }));
+await page.click('#btn-mute-game');
+await sleep(250);
+tg = await audio();
+check('전투 상단 음소거 해제', tg.muted === false, String(tg.muted));
+await page.click('#btn-pause');
+await sleep(300);
+await page.click('#btn-mute-pause');
+await sleep(200);
+const pauseState = await page.evaluate(() => ({
+  muted: window.__sdtd.audio().muted,
+  open: document.getElementById('overlay-pause').classList.contains('open'),
+  label: document.getElementById('btn-mute-pause').textContent,
+}));
+check('일시정지 창 음소거 동작', pauseState.muted === true && pauseState.open === true && pauseState.label.includes('켜기'), JSON.stringify(pauseState));
+await page.click('#btn-mute-pause');
+await sleep(200);
+await page.click('#btn-resume');
+await sleep(300);
+const resumed = await page.evaluate(() => ({ muted: window.__sdtd.audio().muted, open: document.getElementById('overlay-pause').classList.contains('open') }));
+check('일시정지 창 음소거 해제 후 재개', resumed.muted === false && resumed.open === false, JSON.stringify(resumed));
 
 // 7) 네 타워 전투 → 발사/타격/처치 효과음이 모두 실제로 발생
 await page.evaluate(() => {
@@ -270,8 +299,8 @@ await page.evaluate(() => {
   g.callWave();
 });
 await sleep(1800);
-await page.screenshot({ path: `${OUT}/local-audio.png` });
-console.log('SHOT local-audio');
+await page.screenshot({ path: `${OUT}/${live ? 'live-audio' : 'local-audio'}.png` });
+console.log(`SHOT ${live ? 'live-audio' : 'local-audio'}`);
 
 const layout = await page.evaluate(() => {
   const app = document.getElementById('app').getBoundingClientRect();
