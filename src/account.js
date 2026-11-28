@@ -1,13 +1,15 @@
 // 계정·영구 금전(외부 골드)·영구 강화. 계정별로 localStorage에 영구 저장한다.
+// v1.0: 5영웅 클래스(HERO_ORDER)로 강화 항목이 바뀌어, v0.5 타워 ID는 자동 마이그레이션한다.
 // 비밀번호는 SHA-256 해시로만 저장하고 원문은 어디에도 남기지 않는다.
-import { TOWER_ORDER } from './data.js';
+import { HERO_ORDER, LEGACY_TOWER_MAP } from './data.js';
 
 const ACCOUNTS_KEY = 'sdtd_v05_accounts';
 const SESSION_KEY = 'sdtd_v05_session';
 
 export const UPGRADE_COST = 30;
 export const UPGRADE_STEP = 0.1;
-export const CLEAR_REWARD = { 1: 10, 2: 20, 3: 30 };
+// ACT I~V 클리어 보상 금전
+export const CLEAR_REWARD = { 1: 10, 2: 20, 3: 30, 4: 40, 5: 50 };
 
 // ---------- SHA-256 (FIPS 180-4), 외부 라이브러리 없이 순수 JS ----------
 const K = [
@@ -94,7 +96,7 @@ export function sha256Hex(text) {
 }
 
 // ---------- 저장소 ----------
-const emptyUpgrades = () => Object.fromEntries(TOWER_ORDER.map((t) => [t, 0]));
+const emptyUpgrades = () => Object.fromEntries(HERO_ORDER.map((t) => [t, 0]));
 
 function readJSON(key, fallback) {
   try {
@@ -128,12 +130,21 @@ function loadAccounts() {
   return accountsCache;
 }
 
-function normalize(acc) {
-  const up = { ...emptyUpgrades(), ...(acc.upgrades && typeof acc.upgrades === 'object' ? acc.upgrades : {}) };
-  for (const t of TOWER_ORDER) {
-    const n = Number(up[t]);
-    up[t] = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+// v0.5 저장소의 타워 강화(archer·bomber·frost·sniper·lurker)를 새 영웅 ID로 옮긴다.
+function migrateUpgrades(raw) {
+  const up = emptyUpgrades();
+  if (!raw || typeof raw !== 'object') return up;
+  for (const [key, value] of Object.entries(raw)) {
+    const id = HERO_ORDER.includes(key) ? key : LEGACY_TOWER_MAP[key];
+    if (!id) continue;
+    const n = Number(value);
+    if (Number.isFinite(n) && n > 0) up[id] = Math.max(up[id], Math.floor(n));
   }
+  return up;
+}
+
+function normalize(acc) {
+  const up = migrateUpgrades(acc.upgrades);
   const gold = Number(acc.gold);
   return {
     id: String(acc.id),
@@ -275,7 +286,7 @@ export function countClear() {
 
 export function buyUpgrade(type) {
   if (!isLoggedIn()) return { ok: false, reason: 'login', msg: '로그인하면 영구 강화를 할 수 있어요.' };
-  if (!TOWER_ORDER.includes(type)) return { ok: false, reason: 'type', msg: '없는 타워예요.' };
+  if (!HERO_ORDER.includes(type)) return { ok: false, reason: 'type', msg: '없는 타워예요.' };
   const acc = loadAccounts()[currentId];
   if (acc.gold < UPGRADE_COST) return { ok: false, reason: 'gold', msg: `금전이 ${UPGRADE_COST - acc.gold} 부족해요.` };
   acc.gold -= UPGRADE_COST;

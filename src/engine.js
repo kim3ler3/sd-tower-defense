@@ -1,7 +1,8 @@
-import { FIELD, TOWERS, ENEMIES, SKILLS, waveHpMul, waveSpeedMul } from './data.js';
+import { FIELD, HEROES, ENEMIES, SKILLS, BOSS_TYPES, waveHpMul, waveSpeedMul } from './data.js';
 import { sfx } from './audio.js';
 
 let uid = 1;
+const TAU = Math.PI * 2;
 const TARGET_MODES = ['first', 'weak', 'strong'];
 export const TARGET_LABEL = { first: '선두', weak: '최소체력', strong: '최대체력' };
 
@@ -34,13 +35,13 @@ export function lanePoint(lane, dist) {
   return { x: last.b.x, y: last.b.y, angle: last.angle };
 }
 
-const PROJECTILE_SPEED = { arrow: 460, bomb: 300, snow: 340, star: 780 };
+// 화살·파편·구슬·투창의 비행 속도
+const PROJ_SPEED = { arrow: 540, javelin: 620, orb: 130, shard: 220 };
 
 export class Game {
   constructor(stage, opts = {}) {
     this.stage = stage;
     this.onEnd = opts.onEnd || (() => {});
-    // 영구 강화(계정) 배율: 타워 종류별 공격력 배수. 로그인하지 않았으면 항상 1.
     this.dmgMul = opts.dmgMul || (() => 1);
     this.lanes = stage.lanes.map(buildLane);
     this.slots = stage.slots.map((s) => ({ x: s.x, y: s.y }));
@@ -68,7 +69,10 @@ export class Game {
     this.rings = [];
     this.texts = [];
     this.beams = [];
-    this.spikes = [];
+    this.lances = [];
+    this.spins = [];
+    this.hammers = [];
+    this.bolts = [];
     this.effects = [];
     this.toasts = [];
 
@@ -108,7 +112,6 @@ export class Game {
   rushBonus() {
     if (this.finished || this.waveIndex >= this.waves.length) return 0;
     let bonus = Math.ceil(Math.max(0, this.nextTimer) * 4);
-    // 필드가 비어 있으면 위험을 감수하는 게 아니므로 보너스를 제한한다.
     if (this.enemies.length === 0) bonus = Math.min(bonus, this.waveIndex === 0 ? 0 : 16);
     return bonus;
   }
@@ -121,7 +124,7 @@ export class Game {
       if (bonus > 0) {
         this.gold += bonus;
         this.stats.earned += bonus;
-        this.toast(`조기 소환 보너스 +${bonus}G`, '#f39c3d');
+        this.toast(`조기 소환 보너스 +${bonus}G`, '#e0b45c');
       }
     }
     this.scheduleWave(this.waveIndex);
@@ -147,6 +150,18 @@ export class Game {
     this.pendingSpawns.sort((a, b) => a.t - b.t);
   }
 
+  cycleSpeed() {
+    const order = [1, 2, 3, 4];
+    const i = order.indexOf(this.speed);
+    this.speed = order[(i + 1) % order.length];
+    return this.speed;
+  }
+
+  setSpeed(v) {
+    this.speed = [1, 2, 3, 4].includes(v) ? v : 1;
+    return this.speed;
+  }
+
   update(dtRaw) {
     if (this.paused || this.finished) {
       this.updateVisuals(dtRaw);
@@ -164,13 +179,11 @@ export class Game {
       this.skills[key].left = Math.max(0, this.skills[key].left - dt);
     }
 
-    // 웨이브 타이머 (소환이 끝난 뒤 다음 웨이브까지 카운트)
     if (!this.finished && this.spawnsDone && this.waveIndex < this.waves.length) {
       this.nextTimer = Math.max(0, this.nextTimer - dt);
       if (this.nextTimer <= 0) this.callWave(true);
     }
 
-    // 소환 예약
     while (this.pendingSpawns.length && this.pendingSpawns[0].t <= this.time) {
       const s = this.pendingSpawns.shift();
       this.spawnEnemy(s.type, s.lane, s.wave);
@@ -183,8 +196,15 @@ export class Game {
     this.updateEnemies(dt);
     this.updateTowers(dt);
     this.updateProjectiles(dt);
+    this.updateHammers(dt);
     this.updateEffects(dt);
     this.updateVisuals(dt);
+
+    if (this.lives <= 0 && !this.finished) {
+      this.lives = 0;
+      this.finish('defeat');
+      return;
+    }
 
     if (!this.finished && this.pendingSpawns.length === 0 && this.enemies.length === 0) {
       if (this.waveIndex >= this.waves.length) {
@@ -193,17 +213,12 @@ export class Game {
         const bonus = 25 + this.waveIndex * 3;
         this.gold += bonus;
         this.stats.earned += bonus;
-        this.toast(`웨이브 클리어 +${bonus}G`, '#4fae57');
+        this.toast(`웨이브 클리어 +${bonus}G`, '#7ad18a');
         this.phase = 'prep';
-        // 필드를 비우면 다음 웨이브까지의 여유를 4초로 줄인다 (빠른 정리에 대한 보상).
         this.nextTimer = Math.min(this.nextTimer, 4);
       }
     }
 
-    if (this.lives <= 0 && !this.finished) {
-      this.lives = 0;
-      this.finish('defeat');
-    }
   }
 
   updateVisuals(dt) {
@@ -233,21 +248,25 @@ export class Game {
       dist: 0,
       x: p.x,
       y: p.y,
+      angle: 0,
       hp,
       maxHp: hp,
       shield: 0,
-      maxShield: d.heal ? d.heal.maxShield : 0,
+      maxShield: 0,
       r: d.r,
       speedMul: waveSpeedMul(waveNo),
       slowUntil: 0,
       slowFactor: 0,
       freezeUntil: 0,
-      healTimer: d.heal ? d.heal.interval * 0.7 : 0,
-      phase: ((this.uidBase + this.enemies.length) * 0.37) % (Math.PI * 2),
+      auraT: d.aura ? d.aura.interval * 0.6 : 0,
+      auraHasteUntil: 0,
+      phase: ((this.uidBase + this.enemies.length) * 0.37) % TAU,
       dead: false,
       hitT: 0,
+      wave: waveNo,
     };
     this.enemies.push(e);
+    return e;
   }
 
   updateEnemies(dt) {
@@ -261,6 +280,7 @@ export class Game {
       if (!frozen) {
         let sp = d.speed * (e.speedMul || 1);
         if (slowed) sp *= 1 - Math.min(0.85, e.slowFactor);
+        if (this.time < e.auraHasteUntil) sp *= 1 + (e.auraHaste || 0);
         e.dist += sp * dt;
       }
       const p = lanePoint(e.lane, e.dist);
@@ -268,23 +288,36 @@ export class Game {
       e.y = p.y;
       e.angle = p.angle;
 
-      if (d.heal) {
-        e.healTimer -= dt * (frozen ? 0 : 1);
-        if (e.healTimer <= 0) {
-          e.healTimer += d.heal.interval;
-          let healed = 0;
+      // 보스 오라: 안다리엘 = 독(주변 치유), 디아블로 = 화염(주변 가속)
+      if (d.aura) {
+        e.auraT -= dt * (frozen ? 0 : 1);
+        if (e.auraT <= 0) {
+          e.auraT += d.aura.interval;
+          let affected = 0;
           for (const o of this.enemies) {
-            if (o === e || o.dead) continue;
-            if (Math.hypot(o.x - e.x, o.y - e.y) <= d.heal.radius) {
-              if (o.hp < o.maxHp) {
-                o.hp = Math.min(o.maxHp, o.hp + d.heal.amount);
-                healed += 1;
-              }
-              if (d.heal.maxShield) o.shield = Math.min(d.heal.maxShield, o.shield + d.heal.shield);
+            if (o.dead) continue;
+            if (Math.hypot(o.x - e.x, o.y - e.y) > d.aura.radius) continue;
+            if (d.aura.heal && o !== e && o.hp < o.maxHp) {
+              o.hp = Math.min(o.maxHp, o.hp + d.aura.heal);
+              affected += 1;
+            }
+            if (d.aura.haste) {
+              o.auraHaste = d.aura.haste;
+              o.auraHasteUntil = this.time + d.aura.interval + 0.15;
+              affected += o === e ? 0 : 1;
             }
           }
-          this.rings.push({ x: e.x, y: e.y, r: 8, maxR: d.heal.radius, life: 0.55, maxLife: 0.55, color: '#8ee6a2', width: 3 });
-          if (healed) this.pushText(e.x, e.y - e.r - 12, '+', '#54b96a', 14);
+          this.rings.push({
+            x: e.x,
+            y: e.y,
+            r: 8,
+            maxR: d.aura.radius,
+            life: 0.7,
+            maxLife: 0.7,
+            color: d.aura.color,
+            width: 3,
+          });
+          if (d.aura.heal && affected) this.pushText(e.x, e.y - e.r - 14, '독', '#c48fd6', 12);
         }
       }
 
@@ -303,21 +336,40 @@ export class Game {
   }
 
   towerStats(tw) {
-    const def = TOWERS[tw.type];
+    const def = HEROES[tw.type];
     const base = def.levels[tw.level];
-    const evolved = !!tw.evolved && !!def.evolve;
+    const evolved = !!tw.evolved;
     let st = base;
     if (evolved) {
-      // 진화 Lv.1 → Lv.2 → Lv.3(MAX) 단계별 수치
       const tiers = def.evolve.tiers || [def.evolve.stats];
       const ti = Math.min(tiers.length - 1, Math.max(0, (tw.evoLevel || 1) - 1));
       st = { ...base, ...tiers[ti] };
     }
-    // 영구 강화 배율은 건설·강화·진화 후에도 기본 공격력에 그대로 곱해진다.
     const mul = typeof this.dmgMul === 'function' ? this.dmgMul(tw.type) : 1;
     if (mul !== 1) st = { ...st, dmg: st.dmg * mul };
     const shots = st.shots || 1;
     const lines = st.lines || 1;
+    const attack = (evolved && def.evolve.attack) || def.attack;
+    let dps;
+    switch (attack) {
+      case 'multishot':
+        dps = (st.dmg * shots) / st.interval;
+        break;
+      case 'lightningfury':
+        dps = (st.dmg * (1 + (st.chains || 0) * 0.55)) / st.interval;
+        break;
+      case 'frozenorb':
+        dps = (st.shardDmg * (st.shards || 1) * 2 * 3 + st.dmg * 2) / st.interval;
+        break;
+      case 'bonespear':
+        dps = (st.dmg * lines) / st.interval;
+        break;
+      case 'hammer':
+        dps = (st.dmg * (st.hammers || 1)) / st.interval;
+        break;
+      default:
+        dps = st.dmg / st.interval;
+    }
     return {
       def,
       st,
@@ -327,12 +379,15 @@ export class Game {
       dmgMul: mul,
       evoLevel: evolved ? tw.evoLevel || 1 : 0,
       evoMax: def.evolve ? (def.evolve.tiers ? def.evolve.tiers.length : 1) : 0,
-      dps: (st.dmg * shots) / st.interval,
-      splash: st.splash || def.splash || 0,
-      magic: def.magic,
-      pierce: !!def.pierce,
+      dps,
+      splash: 0,
+      magic: def.damageType === 'magic',
+      attack,
       width: st.width || 0,
       spread: st.spread || 0,
+      shards: st.shards || 0,
+      hammers: st.hammers || 1,
+      chains: st.chains || 0,
     };
   }
 
@@ -352,7 +407,7 @@ export class Game {
       let score;
       if (tw.targeting === 'weak') score = -(e.hp + e.shield);
       else if (tw.targeting === 'strong') score = e.hp + e.shield;
-      else score = e.dist + (e.type === 'boss' ? 4 : e.type === 'finalboss' ? 8 : 0);
+      else score = e.dist + (e.type === 'andariel' ? 4 : e.type === 'diablo' ? 8 : 0);
       if (score > bestScore) {
         bestScore = score;
         best = e;
@@ -381,71 +436,282 @@ export class Game {
   }
 
   fireTower(tw, st, target) {
-    const { def, splash, magic, shots, evolved } = this.towerStats(tw);
-    // 럴커형(가시 두더지): 일직선으로 땅속 가시 줄기를 솟구켜 경로 위의 적을 모두 관통한다.
-    if (def.pierce) {
-      this.fireSpike(tw, st, target);
-      return;
+    const { attack } = this.towerStats(tw);
+    switch (attack) {
+      case 'multishot':
+        return this.fireMultishot(tw, st, target);
+      case 'lightningfury':
+        return this.fireLightningFury(tw, st, target);
+      case 'frozenorb':
+        return this.fireFrozenOrb(tw, st, target);
+      case 'whirlwind':
+        return this.fireWhirlwind(tw, st, target);
+      case 'hammer':
+        return this.fireHammers(tw, st, target);
+      case 'bonespear':
+        return this.fireBoneSpear(tw, st, target);
+      default:
+        return undefined;
     }
-    const speed = PROJECTILE_SPEED[def.proj] || 400;
-    const baseAngle = Math.atan2(target.y - (tw.y - 12), target.x - tw.x);
-    // 진화한 궁수·저격수는 2발: 두 번째 탄환은 사거리 안의 가장 가까운 다른 적을 노린다.
-    let second = target;
-    if (shots > 1) {
-      const { nearest } = this.findTarget(tw, st.range, target);
-      if (nearest) second = nearest;
-    }
-    for (let k = 0; k < shots; k += 1) {
-      const aim = k === 0 ? target : second;
-      const spread = (k - (shots - 1) / 2) * 6;
-      const sx = tw.x + Math.cos(baseAngle) * 12 + Math.cos(baseAngle + Math.PI / 2) * spread;
-      const sy = tw.y - 14 + Math.sin(baseAngle) * 8 + Math.sin(baseAngle + Math.PI / 2) * spread;
-      const d = Math.hypot(aim.x - sx, aim.y - sy);
-      const p = {
-        kind: def.proj,
-        x: sx,
-        y: sy,
-        tx: aim.x,
-        ty: aim.y,
-        targetId: aim.id,
-        speed,
-        dmg: st.dmg,
-        magic,
-        splash,
-        slow: st.slow || 0,
-        slowDur: st.slowDur || 0,
-        evolved,
-        color: def.color,
-        dark: def.accent,
-        total: d,
-        travelled: 0,
-        angle: Math.atan2(aim.y - sy, aim.x - sx),
-        spin: 0,
-      };
-      this.projectiles.push(p);
-      if (def.proj === 'star') {
-        this.beams.push({ x1: sx, y1: sy, x2: aim.x, y2: aim.y, life: 0.16, maxLife: 0.16, color: '255,236,160' });
-      }
-      this.burst(sx, sy, def.color, shots > 1 ? 2 : 3, 40);
-    }
-    sfx(`fire:${def.proj}`);
   }
 
-  // ---------- 가시 두더지: 일자 관통 ----------
-  fireSpike(tw, st, target) {
-    const { def, evolved, lines, width, spread } = this.towerStats(tw);
+  // ---------- 아마존: 멀티샷 (부채꼴 다발 화살) ----------
+  fireMultishot(tw, st, target) {
+    const def = HEROES[tw.type];
+    const n = st.shots || 2;
+    const spread = st.spread || 0.2;
+    const muzzleY = tw.y - 12;
+    const baseAngle = Math.atan2(target.y - muzzleY, target.x - tw.x);
+    for (let k = 0; k < n; k += 1) {
+      const a = baseAngle + (k - (n - 1) / 2) * spread;
+      const sx = tw.x + Math.cos(a) * 13;
+      const sy = muzzleY + Math.sin(a) * 9;
+      this.projectiles.push({
+        kind: 'arrow',
+        free: true,
+        x: sx,
+        y: sy,
+        angle: a,
+        speed: PROJ_SPEED.arrow,
+        dmg: st.dmg,
+        magic: false,
+        maxDist: st.range + 26,
+        travelled: 0,
+        hitIds: new Set(),
+        hitR: 5,
+        pierceLeft: 1,
+        color: def.color,
+        dark: def.accent,
+        sfx: 'arrow',
+      });
+      this.burst(sx, sy, def.color, 2, 40);
+    }
+    sfx('fire:arrow');
+  }
+
+  // ---------- 아마존 진화: 라이트닝 퓨리 (투창 + 연쇄 번개) ----------
+  fireLightningFury(tw, st, target) {
+    const def = HEROES[tw.type];
+    const sx = tw.x;
+    const sy = tw.y - 12;
+    this.projectiles.push({
+      kind: 'javelin',
+      free: false,
+      x: sx,
+      y: sy,
+      tx: target.x,
+      ty: target.y - 4,
+      targetId: target.id,
+      angle: Math.atan2(target.y - sy, target.x - sx),
+      speed: PROJ_SPEED.javelin,
+      dmg: st.dmg,
+      magic: true,
+      chains: st.chains || 3,
+      chainRange: st.chainRange || 80,
+      chainFalloff: st.chainFalloff || 0.72,
+      color: def.color,
+      dark: def.accent,
+      sprite: 'javelin',
+    });
+    this.burst(sx, sy, '#c8e8ff', 6, 70);
+    sfx('fire:star');
+  }
+
+  chainLightning(x, y, firstHit, st, def) {
+    const hits = [];
+    const used = new Set();
+    if (firstHit && !firstHit.dead) used.add(firstHit.id);
+    let fromX = x;
+    let fromY = y;
+    let dmg = st.dmg;
+    const max = st.chains || 3;
+    for (let i = 0; i < max; i += 1) {
+      let next = null;
+      let nd = Infinity;
+      for (const e of this.enemies) {
+        if (e.dead || used.has(e.id)) continue;
+        const d = Math.hypot(e.x - fromX, e.y - fromY);
+        if (d <= st.chainRange && d < nd) {
+          nd = d;
+          next = e;
+        }
+      }
+      if (!next) break;
+      used.add(next.id);
+      dmg *= st.chainFalloff || 0.72;
+      this.bolts.push({
+        points: jagged(fromX, fromY, next.x, next.y, this.time * 3 + i * 1.7),
+        life: 0.3,
+        maxLife: 0.3,
+        color: '168,224,255',
+      });
+      hits.push({ e: next, dmg, fromX, fromY });
+      fromX = next.x;
+      fromY = next.y;
+    }
+    for (const h of hits) {
+      this.damageEnemy(h.e, h.dmg, true);
+      this.burst(h.e.x, h.e.y, '#bfe8ff', 5, 90);
+    }
+    return hits;
+  }
+
+  // ---------- 소서리스: 프로즌 오브 (전진하며 사방 파편) ----------
+  fireFrozenOrb(tw, st, target) {
+    const def = HEROES[tw.type];
+    const a = Math.atan2(target.y - (tw.y - 12), target.x - tw.x);
+    const sx = tw.x + Math.cos(a) * 14;
+    const sy = tw.y - 12 + Math.sin(a) * 10;
+    this.projectiles.push({
+      kind: 'orb',
+      free: true,
+      x: sx,
+      y: sy,
+      angle: a,
+      speed: st.orbSpeed || PROJ_SPEED.orb,
+      dmg: st.dmg,
+      magic: true,
+      slow: st.slow || 0,
+      slowDur: st.slowDur || 0,
+      maxDist: st.range,
+      travelled: 0,
+      emitT: 0.05,
+      emitInterval: 0.17,
+      shards: st.shards || 1,
+      shardDmg: st.shardDmg || 0,
+      hitIds: new Set(),
+      hitR: 10,
+      pierceLeft: 99,
+      color: '#a9e2ff',
+      dark: def.accent,
+      sprite: 'orb',
+      sfx: 'snow',
+    });
+    this.burst(sx, sy, '#d8f4ff', 6, 60);
+    sfx('fire:snow');
+  }
+
+  emitOrbShards(p, def) {
+    const n = p.shards;
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < n; i += 1) {
+        const spread = (i - (n - 1) / 2) * 0.22;
+        const a = p.angle + (side * Math.PI) / 2 + spread * side;
+        this.projectiles.push({
+          kind: 'shard',
+          free: true,
+          x: p.x,
+          y: p.y,
+          angle: a,
+          speed: PROJ_SPEED.shard,
+          dmg: p.shardDmg,
+          magic: true,
+          slow: p.slow,
+          slowDur: p.slowDur,
+          maxDist: 44,
+          travelled: 0,
+          hitIds: new Set(),
+          hitR: 4,
+          pierceLeft: 1,
+          color: '#cdefff',
+          dark: def.accent,
+          sfx: 'snow',
+        });
+      }
+    }
+  }
+
+  // ---------- 바바리안: 휠윈드 (360° 회전 베기) ----------
+  fireWhirlwind(tw, st) {
+    const def = HEROES[tw.type];
+    let hits = 0;
+    for (const e of [...this.enemies]) {
+      if (e.dead) continue;
+      if (Math.hypot(e.x - tw.x, e.y - (tw.y - 4)) > st.range + e.r * 0.6) continue;
+      this.damageEnemy(e, st.dmg, false);
+      this.burst(e.x, e.y, '#ffb27a', 4, 90);
+      hits += 1;
+    }
+    this.spins.push({
+      x: tw.x,
+      y: tw.y,
+      r: st.range,
+      life: 0.36,
+      maxLife: 0.36,
+      dir: tw.slot % 2 === 0 ? 1 : -1,
+      color: def.color,
+      dark: def.accent,
+    });
+    this.rings.push({ x: tw.x, y: tw.y - 4, r: 10, maxR: st.range + 8, life: 0.3, maxLife: 0.3, color: '#e8975c', width: 3 });
+    if (hits > 0) sfx('hit:spike');
+    else sfx('fire:bomb');
+  }
+
+  // ---------- 팔라딘: 블레시드 해머 (나선 회전 망치) ----------
+  fireHammers(tw, st) {
+    const def = HEROES[tw.type];
+    const n = st.hammers || 1;
+    const dur = st.hammerDur || 1.2;
+    for (let i = 0; i < n; i += 1) {
+      this.hammers.push({
+        ox: tw.x,
+        oy: tw.y - 4,
+        angle: tw.angle + (i / n) * TAU,
+        radius: 12,
+        maxR: st.range,
+        dmg: st.dmg,
+        dur,
+        life: dur,
+        hitIds: new Set(),
+        spin: 0,
+        color: def.color,
+        dark: def.accent,
+        phase: i * 0.9,
+      });
+    }
+    this.burst(tw.x, tw.y - 16, '#ffe9a8', 7, 70);
+    sfx('fire:star');
+  }
+
+  updateHammers(dt) {
+    const keep = [];
+    for (const h of this.hammers) {
+      h.life -= dt;
+      h.spin += dt * 18;
+      const grow = 1 - Math.max(0, h.life) / h.dur;
+      h.radius = 12 + (h.maxR - 12) * Math.min(1, grow);
+      h.angle += dt * 7.5;
+      const hx = h.ox + Math.cos(h.angle) * h.radius;
+      const hy = h.oy + Math.sin(h.angle) * h.radius * 0.74;
+      h.x = hx;
+      h.y = hy;
+      for (const e of [...this.enemies]) {
+        if (e.dead || h.hitIds.has(e.id)) continue;
+        if (Math.hypot(e.x - hx, e.y - hy) <= e.r + 15) {
+          h.hitIds.add(e.id);
+          this.damageEnemy(e, h.dmg, true);
+          this.burst(e.x, e.y, '#ffe9a8', 6, 100);
+        }
+      }
+      if (h.life > 0) keep.push(h);
+    }
+    this.hammers = keep;
+  }
+
+  // ---------- 네크로맨서: 본 스피어 (일직선 관통) ----------
+  fireBoneSpear(tw, st, target) {
+    const def = HEROES[tw.type];
     const angle = Math.atan2(target.y - tw.y, target.x - tw.x);
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const len = st.range;
     const ox = tw.x;
-    const oy = tw.y + 2;
-
-    // 줄기 오프셋 (1줄은 0, 진화하면 좌우 평행 2줄)
+    const oy = tw.y - 2;
+    const lines = st.lines || 1;
+    const width = st.width || 20;
     const offsets = [];
-    for (let i = 0; i < lines; i += 1) offsets.push((i - (lines - 1) / 2) * spread);
+    for (let i = 0; i < lines; i += 1) offsets.push((i - (lines - 1) / 2) * (st.spread || 0));
 
-    // 경로 폭 안의 앞뒤 여러 적을 동시에 관통
     let hitCount = 0;
     for (const e of [...this.enemies]) {
       if (e.dead) continue;
@@ -463,58 +729,88 @@ export class Game {
       }
       if (!inside) continue;
       hitCount += 1;
-      this.damageEnemy(e, st.dmg, def.magic);
-      this.burst(e.x, e.y, '#7ef0c0', 5, 80);
+      this.damageEnemy(e, st.dmg, true);
+      this.burst(e.x, e.y, '#9cf3d0', 5, 80);
     }
     if (hitCount > 0) sfx('hit:spike');
     else sfx('fire:spike');
 
-    this.spikes.push({
+    this.lances.push({
       x: ox,
       y: oy,
       angle,
       len,
       offsets,
       width,
-      evolved,
       color: def.color,
       dark: def.accent,
-      hits: hitCount,
-      life: 0.62,
-      maxLife: 0.62,
-      rise: 0.26,
-      seed: tw.slot * 17 + 3,
+      life: 0.5,
+      maxLife: 0.5,
+      seed: tw.slot * 13 + 5,
     });
     for (const off of offsets) {
       const px = Math.cos(angle + Math.PI / 2) * off;
       const py = Math.sin(angle + Math.PI / 2) * off;
       this.beams.push({
-        x1: ox + px + cos * 17,
-        y1: oy + py + sin * 17,
+        x1: ox + px + cos * 12,
+        y1: oy + py + sin * 12,
         x2: ox + px + cos * len,
         y2: oy + py + sin * len,
-        life: 0.26,
-        maxLife: 0.26,
-        color: '120,240,190',
+        life: 0.24,
+        maxLife: 0.24,
+        color: '150,240,200',
       });
     }
-    this.burst(ox + cos * 14, oy + sin * 14, def.color, 7, 90);
+    this.burst(ox + cos * 14, oy + sin * 14, def.color, 6, 90);
   }
 
   updateProjectiles(dt) {
     const keep = [];
     for (const p of this.projectiles) {
+      if (p.free) {
+        const step = p.speed * dt;
+        p.x += Math.cos(p.angle) * step;
+        p.y += Math.sin(p.angle) * step;
+        p.travelled += step;
+        p.spin = (p.spin || 0) + dt * 10;
+
+        if (p.kind === 'orb') {
+          p.emitT -= dt;
+          if (p.emitT <= 0 && p.travelled < p.maxDist * 0.95) {
+            p.emitT += p.emitInterval;
+            this.emitOrbShards(p, HEROES.sorceress);
+          }
+        }
+
+        let broke = false;
+        for (const e of this.enemies) {
+          if (e.dead || (p.hitIds && p.hitIds.has(e.id))) continue;
+          if (Math.hypot(e.x - p.x, e.y - p.y) <= e.r + (p.hitR || 5)) {
+            if (p.hitIds) p.hitIds.add(e.id);
+            this.applyProjectileHit(p, e);
+            p.pierceLeft = (p.pierceLeft || 1) - 1;
+            if (p.pierceLeft <= 0) {
+              broke = true;
+              break;
+            }
+          }
+        }
+        if (broke || p.travelled >= p.maxDist) continue;
+        keep.push(p);
+        continue;
+      }
+
+      // 유도형(투창)
       const tgt = this.enemies.find((e) => e.id === p.targetId && !e.dead);
       if (tgt) {
         p.tx = tgt.x;
-        p.ty = tgt.y - (tgt.type === 'boss' || tgt.type === 'finalboss' ? 8 : 2);
+        p.ty = tgt.y - 4;
       }
       const dx = p.tx - p.x;
       const dy = p.ty - p.y;
       const dist = Math.hypot(dx, dy) || 1;
       const step = p.speed * dt;
-      p.spin += dt * 12;
-      if (dist <= step + 5) {
+      if (dist <= step + 6) {
         this.impact(p, tgt || null);
         continue;
       }
@@ -527,55 +823,47 @@ export class Game {
     this.projectiles = keep;
   }
 
+  applyProjectileHit(p, e) {
+    this.damageEnemy(e, p.dmg, p.magic);
+    if (p.slow > 0) {
+      e.slowFactor = Math.max(e.slowFactor, p.slow);
+      e.slowUntil = Math.max(e.slowUntil, this.time + p.slowDur);
+    }
+    this.burst(e.x, e.y, p.color, 4, 80);
+    sfx(`hit:${p.sfx}`);
+  }
+
   impact(p, tgt) {
-    sfx(`hit:${p.kind}`);
-    const hitList = [];
-    if (p.splash > 0) {
-      for (const e of this.enemies) {
-        if (e.dead) continue;
-        const d = Math.hypot(e.x - p.tx, e.y - p.ty);
-        if (d <= p.splash + e.r * 0.4) {
-          const falloff = 1 - 0.32 * Math.min(1, d / p.splash);
-          hitList.push({ e, dmg: p.dmg * falloff });
-        }
-      }
-      this.rings.push({ x: p.tx, y: p.ty, r: 6, maxR: p.splash + 6, life: 0.38, maxLife: 0.38, color: p.dark, width: 4 });
-      this.burst(p.tx, p.ty, p.color, 10, 130);
-    } else {
-      const e = tgt || this.enemies.find((en) => en.id === p.targetId && !en.dead);
-      if (e) hitList.push({ e, dmg: p.dmg });
-      this.burst(p.tx, p.ty, p.color, 6, 100);
+    if (p.kind === 'javelin') {
+      const def = HEROES.amazon;
+      if (tgt) this.damageEnemy(tgt, p.dmg, true);
+      this.burst(p.tx, p.ty, '#d9f0ff', 10, 140);
+      this.rings.push({ x: p.tx, y: p.ty, r: 4, maxR: 34, life: 0.3, maxLife: 0.3, color: '#a9d8ff', width: 4 });
+      this.chainLightning(p.tx, p.ty, tgt, p, def);
+      sfx('hit:star');
+      this.shake = Math.max(this.shake, 2.5);
+      return;
     }
-    for (const { e, dmg } of hitList) {
-      this.damageEnemy(e, dmg, p.magic);
-      if (p.slow > 0) {
-        e.slowFactor = Math.max(e.slowFactor, p.slow);
-        e.slowUntil = Math.max(e.slowUntil, this.time + p.slowDur);
-      }
-    }
-    if (p.splash > 0 && p.slow > 0) {
-      this.rings.push({ x: p.tx, y: p.ty, r: 4, maxR: p.splash + 10, life: 0.5, maxLife: 0.5, color: '#a8e4ff', width: 3 });
-    }
+    sfx(`hit:${p.sfx || 'arrow'}`);
+    if (tgt) this.damageEnemy(tgt, p.dmg, p.magic);
+    this.burst(p.tx, p.ty, p.color, 6, 100);
   }
 
   damageEnemy(e, amount, magic) {
     if (e.dead) return;
-    const armor = ENEMIES[e.type].armor;
-    let dmg = magic ? amount : amount * (1 - armor);
-    dmg = Math.max(1, dmg);
-    let shown = dmg;
+    const def = ENEMIES[e.type];
+    const armor = magic ? 0 : def.armor || 0;
+    let dmg = Math.max(1, amount * (1 - armor));
     if (e.shield > 0) {
       const absorbed = Math.min(e.shield, dmg);
       e.shield -= absorbed;
       dmg -= absorbed;
-      shown = dmg;
-      if (absorbed > 0) this.pushText(e.x + 8, e.y - e.r - 6, '보호막', '#7ec8f0', 11);
     }
     if (dmg > 0) e.hp -= dmg;
     e.hitT = 0.1;
-    if (shown > 0) {
+    if (dmg > 0) {
       const jitter = (this.texts.length % 3) - 1;
-      this.pushText(e.x + jitter * 8, e.y - e.r - 8 - (this.texts.length % 2) * 4, String(Math.round(shown)), magic ? '#d3b6ff' : '#fff6dd', 14);
+      this.pushText(e.x + jitter * 8, e.y - e.r - 8 - (this.texts.length % 2) * 4, String(Math.round(dmg)), magic ? '#bfe8ff' : '#fff2d6', 14);
     }
     if (e.hp <= 0) this.killEnemy(e);
   }
@@ -584,20 +872,21 @@ export class Game {
     if (e.dead) return;
     e.dead = true;
     const d = ENEMIES[e.type];
-    const isBoss = e.type === 'boss' || e.type === 'finalboss';
-    this.gold += d.gold;
-    this.stats.earned += d.gold;
+    const isBoss = BOSS_TYPES.has(e.type);
+    const gold = Math.round(d.gold * (this.stage.goldMul || 1));
+    this.gold += gold;
+    this.stats.earned += gold;
     this.stats.kills += 1;
     this.burst(e.x, e.y, d.color, isBoss ? 26 : 10, isBoss ? 200 : 110);
     this.rings.push({ x: e.x, y: e.y, r: 4, maxR: e.r + 18, life: 0.32, maxLife: 0.32, color: d.dark, width: 3 });
-    this.pushText(e.x, e.y - e.r - 14, `+${d.gold}`, '#f5c542', 12);
+    this.pushText(e.x, e.y - e.r - 14, `+${gold}`, '#f0c85a', 12);
     if (isBoss) {
       sfx('boss_down');
-      this.shake = e.type === 'finalboss' ? 12 : 8;
-      this.toast(`${d.name} 처치! +${d.gold}G`, e.type === 'finalboss' ? '#8b5cd6' : '#e0a020');
-      if (e.type === 'finalboss') {
-        this.rings.push({ x: e.x, y: e.y, r: 8, maxR: 160, life: 0.8, maxLife: 0.8, color: '#d9c6ff', width: 8 });
-        this.burst(e.x, e.y, '#e6d8ff', 30, 230);
+      this.shake = e.type === 'diablo' ? 12 : 8;
+      this.toast(`${d.name} 처치! +${gold}G`, e.type === 'diablo' ? '#ff7a5a' : '#c48fd6');
+      if (e.type === 'diablo') {
+        this.rings.push({ x: e.x, y: e.y, r: 8, maxR: 160, life: 0.8, maxLife: 0.8, color: '#ffb08a', width: 8 });
+        this.burst(e.x, e.y, '#ffd0b0', 30, 230);
       }
     } else {
       sfx('kill');
@@ -606,7 +895,7 @@ export class Game {
   }
 
   updateEffects(dt) {
-    // 별똥별
+    // 유성우
     for (const fx of this.effects) {
       fx.t += dt;
       if (fx.kind === 'meteor' && !fx.done && fx.t >= 0.42) {
@@ -622,13 +911,11 @@ export class Game {
         this.rings.push({ x: fx.x, y: fx.y, r: 4, maxR: radius * 0.6, life: 0.3, maxLife: 0.3, color: '#fff1c9', width: 10 });
         this.burst(fx.x, fx.y, '#ffc46b', 24, 210);
         this.shake = 7;
-        this.frostFlash = 0;
         sfx('meteor');
       }
     }
     this.effects = this.effects.filter((fx) => (fx.kind === 'meteor' ? fx.t < 1.1 : fx.t < fx.life));
 
-    // 파티클
     for (const pt of this.particles) {
       pt.life -= dt;
       pt.x += pt.vx * dt;
@@ -654,20 +941,22 @@ export class Game {
     for (const b of this.beams) b.life -= dt;
     this.beams = this.beams.filter((b) => b.life > 0);
 
-    for (const s of this.spikes) s.life -= dt;
-    this.spikes = this.spikes.filter((s) => s.life > 0);
+    for (const b of this.bolts) b.life -= dt;
+    this.bolts = this.bolts.filter((b) => b.life > 0);
+
+    for (const s of this.lances) s.life -= dt;
+    this.lances = this.lances.filter((s) => s.life > 0);
+
+    for (const s of this.spins) s.life -= dt;
+    this.spins = this.spins.filter((s) => s.life > 0);
 
     for (const t of this.toasts) t.life -= dt;
     this.toasts = this.toasts.filter((t) => t.life > 0);
   }
 
-  bolt(x, y) {
-    return { x, y, life: 0.8, maxLife: 0.8 };
-  }
-
   burst(x, y, color, n, spd) {
     for (let i = 0; i < n; i += 1) {
-      const a = (i / n) * Math.PI * 2 + (this.time * 1.7) % 1;
+      const a = (i / n) * TAU + (this.time * 1.7) % 1;
       const v = spd * (0.35 + ((i * 7) % 10) / 14);
       this.particles.push({
         x,
@@ -688,13 +977,15 @@ export class Game {
     this.texts.push({ x, y, text, color, size, life: 0.85, maxLife: 0.85 });
   }
 
-  toast(text, color = '#5b4a3f') {
+  toast(text, color = '#e8dcc4') {
     this.toasts.push({ text, color, life: 1.6, maxLife: 1.6 });
+    // 화면을 덮지 않도록 최근 3개만 남긴다.
+    if (this.toasts.length > 3) this.toasts.splice(0, this.toasts.length - 3);
   }
 
   // ---------- 플레이어 조작 ----------
   buildTower(slotIdx, type) {
-    const def = TOWERS[type];
+    const def = HEROES[type];
     if (!def) return false;
     if (this.towers[slotIdx]) return false;
     if (this.gold < def.cost) {
@@ -732,7 +1023,7 @@ export class Game {
     const tw = this.towers[slotIdx];
     if (!tw) return false;
     if (tw.evolved) return this.tierUpTower(slotIdx);
-    const def = TOWERS[tw.type];
+    const def = HEROES[tw.type];
     if (tw.level >= def.levels.length - 1) return false;
     const cost = def.upCost[tw.level];
     if (this.gold < cost) {
@@ -743,16 +1034,15 @@ export class Game {
     this.stats.spent += cost;
     tw.invested += cost;
     tw.level += 1;
-    this.rings.push({ x: tw.x, y: tw.y, r: 4, maxR: 40, life: 0.5, maxLife: 0.5, color: '#ffd166', width: 5 });
+    this.rings.push({ x: tw.x, y: tw.y, r: 4, maxR: 40, life: 0.5, maxLife: 0.5, color: '#e0b45c', width: 5 });
     this.burst(tw.x, tw.y - 10, '#ffe08a', 16, 120);
-    this.toast(`${def.name} Lv.${tw.level + 1} 강화!`, '#c98a1a');
+    this.toast(`${def.name} Lv.${tw.level + 1} 강화!`, '#e0b45c');
     sfx('upgrade');
     return true;
   }
 
-  // ---------- 진화 (3강 이후 한 번) ----------
   maxLevel(tw) {
-    return TOWERS[tw.type].levels.length - 1;
+    return HEROES[tw.type].levels.length - 1;
   }
 
   canEvolve(slotIdx) {
@@ -764,12 +1054,11 @@ export class Game {
   evolveCost(slotIdx) {
     const tw = this.towers[slotIdx];
     if (!tw) return 0;
-    return TOWERS[tw.type].evolve.cost;
+    return HEROES[tw.type].evolve.cost;
   }
 
-  // 진화 후 추가 강화 단계 수 (진화 Lv.1 → Lv.2 → Lv.3 MAX)
   evoTierMax(tw) {
-    const def = TOWERS[tw.type];
+    const def = HEROES[tw.type];
     if (!def.evolve) return 0;
     return def.evolve.tiers ? def.evolve.tiers.length : 1;
   }
@@ -781,7 +1070,7 @@ export class Game {
 
   tierUpCost(tw) {
     if (!tw || !tw.evolved) return 0;
-    const ups = TOWERS[tw.type].evolve.upCost || [];
+    const ups = HEROES[tw.type].evolve.upCost || [];
     const i = (tw.evoLevel || 1) - 1;
     return i >= 0 && i < ups.length ? ups[i] : 0;
   }
@@ -789,7 +1078,7 @@ export class Game {
   tierUpTower(slotIdx) {
     const tw = this.towers[slotIdx];
     if (!tw || !tw.evolved || !this.canTierUp(tw)) return false;
-    const def = TOWERS[tw.type];
+    const def = HEROES[tw.type];
     const cost = this.tierUpCost(tw);
     if (this.gold < cost) {
       this.toast('골드가 부족해요!', '#e2685f');
@@ -801,19 +1090,19 @@ export class Game {
     tw.evoLevel = (tw.evoLevel || 1) + 1;
     tw.tierAt = this.time;
     const maxed = tw.evoLevel >= this.evoTierMax(tw);
-    this.rings.push({ x: tw.x, y: tw.y, r: 5, maxR: maxed ? 82 : 62, life: 0.72, maxLife: 0.72, color: '#ffd166', width: 5 });
+    this.rings.push({ x: tw.x, y: tw.y, r: 5, maxR: maxed ? 82 : 62, life: 0.72, maxLife: 0.72, color: '#e0b45c', width: 5 });
     this.rings.push({ x: tw.x, y: tw.y, r: 3, maxR: 44, life: 0.5, maxLife: 0.5, color: def.color, width: 4 });
     this.burst(tw.x, tw.y - 8, '#ffe08a', 20, 140);
     this.burst(tw.x, tw.y - 8, def.color, 12, 110);
     sfx('upgrade');
-    this.toast(maxed ? `${def.name} 진화 Lv.${tw.evoLevel} MAX!` : `${def.name} 진화 Lv.${tw.evoLevel} 강화!`, '#b9791a');
+    this.toast(maxed ? `${def.name} 진화 Lv.${tw.evoLevel} MAX!` : `${def.name} 진화 Lv.${tw.evoLevel} 강화!`, '#e0b45c');
     return true;
   }
 
   evolveTower(slotIdx) {
     const tw = this.towers[slotIdx];
     if (!tw) return false;
-    const def = TOWERS[tw.type];
+    const def = HEROES[tw.type];
     if (tw.evolved || tw.level < this.maxLevel(tw) || !def.evolve) return false;
     const cost = def.evolve.cost;
     if (this.gold < cost) {
@@ -826,11 +1115,11 @@ export class Game {
     tw.evolved = true;
     tw.evoLevel = 1;
     tw.evolveAt = this.time;
-    this.rings.push({ x: tw.x, y: tw.y, r: 6, maxR: 74, life: 0.85, maxLife: 0.85, color: '#ffd166', width: 6 });
+    this.rings.push({ x: tw.x, y: tw.y, r: 6, maxR: 74, life: 0.85, maxLife: 0.85, color: '#e0b45c', width: 6 });
     this.rings.push({ x: tw.x, y: tw.y, r: 3, maxR: 46, life: 0.6, maxLife: 0.6, color: '#fff6cf', width: 4 });
     this.burst(tw.x, tw.y - 8, '#ffe08a', 26, 160);
     this.burst(tw.x, tw.y - 8, def.color, 16, 120);
-    this.toast(`${def.name} 진화! ${def.evolve.effect}`, '#b9791a');
+    this.toast(`${def.name} 진화! ${def.evolve.skill}`, '#e0b45c');
     sfx('evolve');
     return true;
   }
@@ -847,8 +1136,8 @@ export class Game {
     const refund = this.sellRefund(slotIdx);
     this.gold += refund;
     this.towers[slotIdx] = null;
-    this.burst(tw.x, tw.y, '#ffd9a0', 10, 80);
-    this.toast(`타워 판매 +${refund}G`, '#b98a3a');
+    this.burst(tw.x, tw.y, '#ffe0a0', 10, 80);
+    this.toast(`영웅 판매 +${refund}G`, '#c8a45c');
     sfx('sell');
     if (this.selectedTower === slotIdx) this.selectedTower = -1;
     return true;
@@ -859,7 +1148,7 @@ export class Game {
     if (!tw) return;
     const i = TARGET_MODES.indexOf(tw.targeting);
     tw.targeting = TARGET_MODES[(i + 1) % TARGET_MODES.length];
-    this.toast(`타겟: ${TARGET_LABEL[tw.targeting]}`, '#5b7fb5');
+    this.toast(`타겟: ${TARGET_LABEL[tw.targeting]}`, '#8fb0d8');
   }
 
   startAim(skillId) {
@@ -877,7 +1166,7 @@ export class Game {
     if (this.skills.meteor.left > 0) return false;
     this.skills.meteor.left = SKILLS.meteor.cd;
     this.effects.push({ kind: 'meteor', x, y, t: 0, done: false });
-    this.toast('별똥별!', '#e08a2a');
+    this.toast('유성우!', '#e08a2a');
     sfx('meteor_cast');
     this.aimSkill = null;
     this.aimPoint = null;
@@ -894,7 +1183,7 @@ export class Game {
     this.frostFlash = 1;
     this.rings.push({ x: FIELD.w / 2, y: FIELD.h / 2, r: 10, maxR: 520, life: 0.8, maxLife: 0.8, color: '#a9dcff', width: 8 });
     this.burst(FIELD.w / 2, FIELD.h / 2, '#bfe9ff', 26, 260);
-    this.toast('얼음 마법! 모든 적 빙결', '#3f8fc4');
+    this.toast('빙결! 모든 악마 얼음', '#5fa8d0');
     sfx('freeze');
     return true;
   }
@@ -914,6 +1203,25 @@ export class Game {
       kills: this.stats.kills,
       earned: this.stats.earned,
       gold: this.gold,
+      reward: this.stage.reward || 0,
     });
   }
+}
+
+// 연쇄 번개 모양: 두 점 사이를 4~6조각의 지그재그로 나눈다(난수 없이 시간·인덱스로 고정).
+function jagged(x1, y1, x2, y2, seed) {
+  const pts = [{ x: x1, y: y1 }];
+  const segs = 5;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  for (let i = 1; i < segs; i += 1) {
+    const t = i / segs;
+    const amp = Math.sin(seed + i * 2.3) * Math.min(13, len * 0.12);
+    pts.push({ x: x1 + dx * t + nx * amp, y: y1 + dy * t + ny * amp });
+  }
+  pts.push({ x: x2, y: y2 });
+  return pts;
 }

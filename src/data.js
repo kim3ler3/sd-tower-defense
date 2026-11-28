@@ -1,271 +1,320 @@
-// 게임의 모든 수치·스테이지 데이터. 난수 없음(운빨 0%) — 모든 값은 고정이다.
+// 디아블로 II 타워 디펜스 — 모든 수치·스테이지 데이터. 난수 없음(운빨 0%) — 모든 값은 고정이다.
 
 export const FIELD = { w: 390, h: 600 };
 
-export const TOWER_ORDER = ['archer', 'bomber', 'frost', 'sniper', 'lurker'];
+const BASE_URL = (import.meta.env && import.meta.env.BASE_URL) || '/';
+const A = (f) => `${BASE_URL}assets/${f}`;
 
-export const TOWERS = {
-  archer: {
-    id: 'archer',
-    name: '코코 궁수',
-    role: '단일 속사형',
-    desc: '값싸고 빠른 화살을 쏘아요. 날쌘 적을 놓치지 않아요.',
-    icon: `${import.meta.env.BASE_URL}assets/icon-archer.png`,
+// ---------------- 영웅 5종 (디아블로 II 대표 클래스) ----------------
+export const HERO_ORDER = ['amazon', 'sorceress', 'barbarian', 'paladin', 'necromancer'];
+
+export const HEROES = {
+  amazon: {
+    id: 'amazon',
+    name: '아마존',
+    role: '다중 사격형',
+    desc: '부채꼴로 화살을 흩뿌려 여러 악마를 동시에 꿰뚫어요. 값싸고 시원한 주력.',
+    image: A('hero-amazon.png'),
     emoji: '🏹',
     cost: 70,
     upCost: [60, 110],
-    color: '#8ed27a',
-    accent: '#5aa347',
-    proj: 'arrow',
-    magic: false,
-    splash: 0,
+    color: '#d8b46a',
+    accent: '#8c6a2f',
+    damageType: 'physical',
+    attack: 'multishot',
+    skill: '멀티샷',
     levels: [
-      { dmg: 10, range: 100, interval: 0.55 },
-      { dmg: 17, range: 106, interval: 0.5 },
-      { dmg: 27, range: 113, interval: 0.44 },
+      { dmg: 9, range: 108, interval: 0.62, shots: 2, spread: 0.20 },
+      { dmg: 14, range: 115, interval: 0.56, shots: 2, spread: 0.22 },
+      { dmg: 21, range: 122, interval: 0.5, shots: 3, spread: 0.26 },
     ],
-    // 3강(Lv.3) 이후: 진화 Lv.1 → Lv.2 → Lv.3(MAX) 3단계
     evolve: {
       cost: 180,
       upCost: [220, 320],
-      effect: '화살 2발 동시 발사',
-      desc: '활시위를 두 번 당겨 화살 2발을 한꺼번에 쏴요. 두 발이 서로 다른 적을 노릴 수도 있어요.',
-      stats: { dmg: 27, range: 118, interval: 0.44, shots: 2 },
+      attack: 'lightningfury',
+      skill: '라이트닝 퓨리',
+      effect: '번개 투창 + 연쇄 번개 3~5갈래',
+      desc: '번개 투창을 던져 맞힌 적에게서 연쇄 번개가 튀어 주변 악마들을 차례로 태워요.',
       tiers: [
-        { dmg: 27, range: 118, interval: 0.44, shots: 2 },
-        { dmg: 42, range: 126, interval: 0.4, shots: 2 },
-        { dmg: 64, range: 136, interval: 0.34, shots: 3 },
+        { dmg: 62, range: 132, interval: 1.0, chains: 3, chainRange: 78, chainFalloff: 0.7 },
+        { dmg: 96, range: 141, interval: 0.92, chains: 4, chainRange: 86, chainFalloff: 0.76 },
+        { dmg: 150, range: 151, interval: 0.84, chains: 5, chainRange: 96, chainFalloff: 0.82 },
       ],
     },
   },
-  bomber: {
-    id: 'bomber',
-    name: '통통 포수',
-    role: '범위 폭발형',
-    desc: '통통한 폭탄을 굴려 주변 적을 한꺼번에 터뜨려요. 물량에 강해요.',
-    icon: `${import.meta.env.BASE_URL}assets/icon-bomber.png`,
-    emoji: '💣',
-    cost: 110,
-    upCost: [90, 170],
-    color: '#f5a25d',
-    accent: '#d97b32',
-    proj: 'bomb',
-    magic: false,
-    splash: 38,
-    levels: [
-      { dmg: 20, range: 105, interval: 1.35, splash: 38 },
-      { dmg: 34, range: 112, interval: 1.25, splash: 43 },
-      { dmg: 54, range: 120, interval: 1.15, splash: 49 },
-    ],
-    evolve: {
-      cost: 260,
-      upCost: [300, 420],
-      effect: '폭발 범위 2배 (49 → 98)',
-      desc: '폭탄이 터지는 범위가 2배로 커져요. 뭉쳐 오는 물량을 통째로 쓸어버려요.',
-      stats: { dmg: 70, range: 128, interval: 1.1, splash: 98 },
-      tiers: [
-        { dmg: 70, range: 128, interval: 1.1, splash: 98 },
-        { dmg: 105, range: 136, interval: 1.0, splash: 118 },
-        { dmg: 158, range: 146, interval: 0.92, splash: 140 },
-      ],
-    },
-  },
-  frost: {
-    id: 'frost',
-    name: '눈송이 법사',
-    role: '둔화 제어형',
-    desc: '눈송이 마법으로 적을 45~60% 느리게 만들어요. 길목을 붙잡아요.',
-    icon: `${import.meta.env.BASE_URL}assets/icon-frost.png`,
+  sorceress: {
+    id: 'sorceress',
+    name: '소서리스',
+    role: '빙결 광역형',
+    desc: '느리게 날아가는 얼음 구슬이 사방으로 파편을 뿌려 광역 피해와 둔화를 남겨요.',
+    image: A('hero-sorceress.png'),
     emoji: '❄️',
     cost: 95,
     upCost: [85, 150],
-    color: '#9fd8f5',
-    accent: '#4aa8d8',
-    proj: 'snow',
-    magic: true,
-    splash: 30,
+    color: '#8fd0ea',
+    accent: '#367a9c',
+    damageType: 'magic',
+    attack: 'frozenorb',
+    skill: '프로즌 오브',
     levels: [
-      { dmg: 8, range: 95, interval: 1.0, splash: 30, slow: 0.45, slowDur: 2.0 },
-      { dmg: 13, range: 102, interval: 0.95, splash: 36, slow: 0.52, slowDur: 2.2 },
-      { dmg: 20, range: 110, interval: 0.9, splash: 42, slow: 0.6, slowDur: 2.4 },
+      { dmg: 8, range: 150, interval: 1.7, shards: 1, shardDmg: 9, slow: 0.35, slowDur: 1.4, orbSpeed: 118 },
+      { dmg: 12, range: 160, interval: 1.6, shards: 2, shardDmg: 12, slow: 0.4, slowDur: 1.5, orbSpeed: 124 },
+      { dmg: 17, range: 170, interval: 1.5, shards: 2, shardDmg: 17, slow: 0.45, slowDur: 1.6, orbSpeed: 130 },
     ],
     evolve: {
       cost: 240,
       upCost: [280, 380],
-      effect: '둔화 2배 (60% → 85%)',
-      desc: '눈보라가 거세져 적을 최대 85%까지 느리게 만들고, 둔화가 더 오래가요.',
-      stats: { dmg: 26, range: 116, interval: 0.85, splash: 52, slow: 0.85, slowDur: 2.8 },
+      skill: '프로즌 오브 강화',
+      effect: '파편 수·둔화·지속 대폭 강화',
+      desc: '구슬이 사방으로 더 많은 얼음 파편을 뿌리고, 적을 최대 65%까지 얼려 붙잡아요.',
       tiers: [
-        { dmg: 26, range: 116, interval: 0.85, splash: 52, slow: 0.85, slowDur: 2.8 },
-        { dmg: 40, range: 124, interval: 0.78, splash: 62, slow: 0.85, slowDur: 3.2 },
-        { dmg: 62, range: 132, interval: 0.7, splash: 74, slow: 0.88, slowDur: 3.6 },
+        { dmg: 22, range: 180, interval: 1.5, shards: 3, shardDmg: 22, slow: 0.55, slowDur: 2.0, orbSpeed: 136 },
+        { dmg: 30, range: 190, interval: 1.4, shards: 4, shardDmg: 30, slow: 0.6, slowDur: 2.2, orbSpeed: 142 },
+        { dmg: 44, range: 202, interval: 1.3, shards: 5, shardDmg: 44, slow: 0.65, slowDur: 2.4, orbSpeed: 148 },
       ],
     },
   },
-  sniper: {
-    id: 'sniper',
-    name: '별빛 저격수',
-    role: '장거리 마법형',
-    desc: '아주 먼 곳의 적을 별빛으로 꿰뚫어요. 마법 피해라 바위 방어를 무시해요.',
-    icon: `${import.meta.env.BASE_URL}assets/icon-sniper.png`,
-    emoji: '⚡',
-    cost: 150,
-    upCost: [130, 230],
-    color: '#b49ce8',
-    accent: '#7b5cc4',
-    proj: 'star',
-    magic: true,
-    splash: 0,
+  barbarian: {
+    id: 'barbarian',
+    name: '바바리안',
+    role: '360° 근접 광역형',
+    desc: '사거리 안에 악마가 들어오면 제자리에서 회전하며 주변 모두를 한꺼번에 베어요.',
+    image: A('hero-barbarian.png'),
+    emoji: '🪓',
+    cost: 110,
+    upCost: [90, 170],
+    color: '#d2734a',
+    accent: '#7e3218',
+    damageType: 'physical',
+    attack: 'whirlwind',
+    skill: '휠윈드',
     levels: [
-      { dmg: 50, range: 200, interval: 2.1 },
-      { dmg: 85, range: 215, interval: 1.95 },
-      { dmg: 135, range: 230, interval: 1.8 },
+      { dmg: 11, range: 60, interval: 0.6 },
+      { dmg: 17, range: 66, interval: 0.56 },
+      { dmg: 25, range: 72, interval: 0.52 },
     ],
     evolve: {
-      cost: 360,
-      upCost: [420, 560],
-      effect: '사거리 1.5배 (230 → 345) · 2발 발사',
-      desc: '별빛 탄환이 두 발씩 날아가고, 사거리가 1.5배로 늘어 맵 반대편까지 닿아요.',
-      stats: { dmg: 150, range: 345, interval: 1.8, shots: 2 },
+      cost: 220,
+      upCost: [260, 360],
+      skill: '휠윈드 강화',
+      effect: '회전 반경·연타 위력 강화',
+      desc: '회오리 베기가 넓어지고 무거워져, 길목에 몰린 무리를 통째로 갈아버려요.',
       tiers: [
-        { dmg: 150, range: 345, interval: 1.8, shots: 2 },
-        { dmg: 235, range: 380, interval: 1.6, shots: 2 },
-        { dmg: 340, range: 420, interval: 1.4, shots: 3 },
+        { dmg: 34, range: 80, interval: 0.5 },
+        { dmg: 50, range: 88, interval: 0.46 },
+        { dmg: 76, range: 97, interval: 0.42 },
       ],
     },
   },
-  lurker: {
-    id: 'lurker',
-    name: '가시 두더지',
-    role: '일자 관통형',
-    desc: '땅속 가시 줄기를 일직선으로 솟구쳐, 길 위 앞뒤의 적을 한꺼번에 꿰뚫어요.',
-    icon: `${import.meta.env.BASE_URL}assets/icon-lurker.png`,
-    emoji: '🦔',
-    cost: 130,
-    upCost: [110, 190],
-    color: '#5fd6a8',
-    accent: '#2e9c78',
-    proj: 'spike',
-    magic: false,
-    splash: 0,
-    pierce: true,
+  paladin: {
+    id: 'paladin',
+    name: '팔라딘',
+    role: '신성 나선형',
+    desc: '황금 망치가 타워 주변을 나선으로 돌며 바깥으로 뻗어 나가 닿는 악마를 정화해요.',
+    image: A('hero-paladin.png'),
+    emoji: '🔨',
+    cost: 120,
+    upCost: [100, 180],
+    color: '#e8d48c',
+    accent: '#9a7c22',
+    damageType: 'magic',
+    attack: 'hammer',
+    skill: '블레시드 해머',
     levels: [
-      { dmg: 26, range: 168, interval: 1.7, width: 24, lines: 1 },
-      { dmg: 44, range: 180, interval: 1.55, width: 26, lines: 1 },
-      { dmg: 70, range: 192, interval: 1.45, width: 28, lines: 1 },
+      { dmg: 22, range: 104, interval: 1.25, hammers: 1, hammerDur: 1.25 },
+      { dmg: 34, range: 113, interval: 1.15, hammers: 1, hammerDur: 1.2 },
+      { dmg: 50, range: 122, interval: 1.05, hammers: 1, hammerDur: 1.15 },
+    ],
+    evolve: {
+      cost: 260,
+      upCost: [300, 420],
+      skill: '블레시드 해머 강화',
+      effect: '망치 2~3개 동시 회전',
+      desc: '축복받은 망치가 두세 개로 늘어 서로 다른 나선을 그리며 사방을 정화해요.',
+      tiers: [
+        { dmg: 46, range: 130, interval: 1.0, hammers: 2, hammerDur: 1.15 },
+        { dmg: 66, range: 138, interval: 0.94, hammers: 2, hammerDur: 1.1 },
+        { dmg: 96, range: 148, interval: 0.86, hammers: 3, hammerDur: 1.05 },
+      ],
+    },
+  },
+  necromancer: {
+    id: 'necromancer',
+    name: '네크로맨서',
+    role: '일자 관통형',
+    desc: '청록빛 뼈 창을 일직선으로 내질러, 길 위 앞뒤의 악마를 한 번에 꿰뚫어요.',
+    image: A('hero-necromancer.png'),
+    emoji: '💀',
+    cost: 100,
+    upCost: [95, 165],
+    color: '#8fe0bd',
+    accent: '#2f7a5e',
+    damageType: 'magic',
+    attack: 'bonespear',
+    skill: '본 스피어',
+    levels: [
+      { dmg: 26, range: 168, interval: 1.6, width: 20, lines: 1 },
+      { dmg: 42, range: 179, interval: 1.5, width: 22, lines: 1 },
+      { dmg: 66, range: 191, interval: 1.4, width: 24, lines: 1 },
     ],
     evolve: {
       cost: 300,
       upCost: [320, 440],
-      effect: '가시 1줄 → 2줄 관통',
-      desc: '두 줄기 에메랄드 가시가 나란히 솟아, 두 갈래 길을 한 번에 꿰뚫어요.',
-      stats: { dmg: 96, range: 206, interval: 1.3, width: 30, lines: 2, spread: 22 },
+      skill: '본 스피어 2줄',
+      effect: '뼈 창 1줄 → 2줄 관통',
+      desc: '두 줄기 뼈 창이 나란히 날아가 두 갈래 길의 악마를 동시에 꿰뚫어요.',
       tiers: [
-        { dmg: 96, range: 206, interval: 1.3, width: 30, lines: 2, spread: 22 },
-        { dmg: 150, range: 220, interval: 1.15, width: 32, lines: 2, spread: 26 },
-        { dmg: 228, range: 236, interval: 1.0, width: 36, lines: 2, spread: 30 },
+        { dmg: 92, range: 202, interval: 1.3, width: 26, lines: 2, spread: 20 },
+        { dmg: 140, range: 214, interval: 1.2, width: 28, lines: 2, spread: 24 },
+        { dmg: 206, range: 228, interval: 1.1, width: 32, lines: 2, spread: 28 },
       ],
     },
   },
 };
 
-export const ENEMY_ORDER = ['slime', 'bat', 'golem', 'fairy', 'boss', 'finalboss'];
+// ---------------- 악마 6종 ----------------
+export const ENEMY_ORDER = ['fallen', 'goatman', 'skeleton', 'cow', 'andariel', 'diablo'];
 
 export const ENEMIES = {
-  slime: {
-    name: '말랑 슬라임',
-    icon: `${import.meta.env.BASE_URL}assets/icon-e-slime.png`,
-    hp: 62,
-    speed: 44,
-    gold: 8,
-    r: 13,
+  fallen: {
+    name: '폴른',
+    icon: A('mob-fallen.png'),
+    hp: 104,
+    speed: 66,
+    gold: 7,
+    r: 12,
     armor: 0,
     lives: 1,
-    color: '#8fd97e',
-    dark: '#5aa347',
-    note: '기본형',
+    color: '#c0583c',
+    dark: '#7c2c1c',
+    note: '빠르고 수 많은 악마 임프',
   },
-  bat: {
-    name: '꼬마 박쥐',
-    icon: `${import.meta.env.BASE_URL}assets/icon-e-bat.png`,
-    hp: 44,
-    speed: 94,
-    gold: 9,
-    r: 11,
+  goatman: {
+    name: '고트맨',
+    icon: A('mob-goatman.png'),
+    hp: 244,
+    speed: 46,
+    gold: 12,
+    r: 15,
     armor: 0,
     lives: 1,
-    color: '#b79ce0',
-    dark: '#8060b8',
-    note: '빠름',
+    color: '#b08a54',
+    dark: '#6f5027',
+    note: '균형 잡힌 야수 전사',
   },
-  golem: {
-    name: '바위 골렘',
-    icon: `${import.meta.env.BASE_URL}assets/icon-e-golem.png`,
-    hp: 280,
-    speed: 26,
-    gold: 22,
-    r: 18,
-    armor: 0.45,
+  skeleton: {
+    name: '스켈레톤',
+    icon: A('mob-skeleton.png'),
+    hp: 362,
+    speed: 36,
+    gold: 14,
+    r: 14,
+    armor: 0.55,
+    lives: 1,
+    color: '#d6ccb2',
+    dark: '#8a8068',
+    note: '물리 저항 55% — 마법·원소·신성 피해가 효과적',
+  },
+  cow: {
+    name: '지옥소',
+    icon: A('mob-cow.png'),
+    hp: 870,
+    speed: 25,
+    gold: 26,
+    r: 20,
+    armor: 0.2,
     lives: 2,
-    color: '#bdb6a6',
-    dark: '#8d8574',
-    note: '튼튼, 물리 저항',
+    color: '#a1704c',
+    dark: '#5f3a24',
+    note: '카우방의 묵직한 거인, 물리 저항 20%',
   },
-  fairy: {
-    name: '치유 요정',
-    icon: `${import.meta.env.BASE_URL}assets/icon-e-fairy.png`,
-    hp: 160,
-    speed: 40,
-    gold: 18,
-    r: 13,
-    armor: 0,
-    lives: 1,
-    color: '#f7a8c8',
-    dark: '#d96a97',
-    note: '주변 치유, 보호막',
-    heal: { radius: 88, amount: 16, shield: 26, maxShield: 40, interval: 3 },
-  },
-  boss: {
-    name: '대왕 슬라임',
-    icon: `${import.meta.env.BASE_URL}assets/icon-e-boss.png`,
-    hp: 2000,
-    speed: 30,
-    gold: 150,
-    r: 27,
-    armor: 0.25,
-    lives: 5,
-    color: '#7fc8f8',
-    dark: '#3f93c9',
-    note: '중간 보스',
-  },
-  finalboss: {
-    name: '별을 삼킨 대왕',
-    icon: `${import.meta.env.BASE_URL}assets/icon-e-boss.png`,
-    hp: 3400,
-    speed: 27,
-    gold: 400,
-    r: 32,
+  andariel: {
+    name: '안다리엘',
+    icon: A('boss-andariel.png'),
+    hp: 2780,
+    speed: 34,
+    gold: 160,
+    r: 26,
     armor: 0.3,
-    lives: 10,
-    color: '#b49cf0',
-    dark: '#6a4dc0',
-    note: '최종 보스 (20웨이브)',
+    lives: 4,
+    color: '#b06cc4',
+    dark: '#5d2a6e',
+    note: '10웨이브 중간 보스 — 독 오라로 주변 악마를 치유',
     crown: true,
+    aura: { type: 'poison', radius: 100, heal: 15, interval: 2.6, color: '#9d5cb4' },
+  },
+  diablo: {
+    name: '디아블로',
+    icon: A('boss-diablo.png'),
+    hp: 5740,
+    speed: 30,
+    gold: 420,
+    r: 32,
+    armor: 0.35,
+    lives: 8,
+    color: '#c8352a',
+    dark: '#6a1410',
+    note: '20웨이브 최종 보스 — 화염 오라로 주변 악마를 가속',
+    crown: true,
+    aura: { type: 'fire', radius: 118, haste: 0.25, interval: 1.2, color: '#e2652a' },
   },
 };
 
-// 웨이브 정의: w(번호)별 그룹 { t:적, n:마릿수, gap:간격초, at:시작지연초 }
-export const STAGES = [
+/** 보스(중간·최종) 판별 */
+export const BOSS_TYPES = new Set(['andariel', 'diablo']);
+
+// ---------------- 맵 5단계: 디아블로 II Act 1 ~ Act 5 (각 20웨이브) ----------------
+export const WAVE_TOTAL = 20;
+
+// 11웨이브부터 체력·이동속도를 웨이브에 맞춰 함께 올린다.
+export const waveHpMul = (waveNo) => (waveNo <= 10 ? 1 : 1 + 0.1 * (waveNo - 10));
+export const waveSpeedMul = (waveNo) => (waveNo <= 10 ? 1 : 1 + 0.012 * (waveNo - 10));
+
+// 웨이브 20개 구성 (모든 Act 공통 뼈대, Act가 깊을수록 악마 수가 조금 늘어난다)
+function buildWaves(ai) {
+  const extra = ai >= 2 ? 1 : 0; // Act 3부터 해골·고트맨 +1
+  const beef = ai >= 3 ? 1 : 0; // Act 4부터 지옥소 +1
+  const swarm = ai >= 4 ? 2 : ai >= 1 ? 1 : 0; // Act 2부터 폴른 무리 +1~2
+  const w = [
+    [{ t: 'fallen', n: 6 + swarm, gap: 1.0 }],
+    [{ t: 'fallen', n: 8 + swarm, gap: 0.85 }],
+    [{ t: 'fallen', n: 6 + swarm, gap: 0.8 }, { t: 'goatman', n: 2, gap: 1.4, at: 2 }],
+    [{ t: 'goatman', n: 5, gap: 1.2 }],
+    [{ t: 'fallen', n: 9 + swarm, gap: 0.7 }, { t: 'goatman', n: 3, gap: 1.2, at: 3 }],
+    [{ t: 'goatman', n: 5, gap: 1.1 }, { t: 'skeleton', n: 2 + extra, gap: 1.8, at: 2 }],
+    [{ t: 'skeleton', n: 4 + extra, gap: 1.5 }, { t: 'fallen', n: 8 + swarm, gap: 0.6, at: 2 }],
+    [{ t: 'goatman', n: 6, gap: 1.0 }, { t: 'skeleton', n: 3 + extra, gap: 1.6, at: 3 }, { t: 'cow', n: 1, gap: 0, at: 6 }],
+    [{ t: 'skeleton', n: 5 + extra, gap: 1.4 }, { t: 'cow', n: 2 + beef, gap: 2.4, at: 2 }, { t: 'fallen', n: 10 + swarm, gap: 0.5, at: 4 }],
+    [{ t: 'andariel', n: 1, gap: 0, at: 1 }, { t: 'fallen', n: 10 + swarm, gap: 0.6, at: 3 }, { t: 'goatman', n: 4, gap: 1.2, at: 7 }],
+    [{ t: 'goatman', n: 8, gap: 0.9 }, { t: 'skeleton', n: 5 + extra, gap: 1.3, at: 3 }],
+    [{ t: 'cow', n: 3 + beef, gap: 2.2 }, { t: 'fallen', n: 14 + swarm, gap: 0.45, at: 2 }],
+    [{ t: 'skeleton', n: 8 + extra, gap: 1.2 }, { t: 'goatman', n: 6, gap: 1.0, at: 3 }, { t: 'cow', n: 2 + beef, gap: 2.4, at: 6 }],
+    [{ t: 'fallen', n: 18 + swarm, gap: 0.4 }, { t: 'cow', n: 3 + beef, gap: 2.2, at: 3 }],
+    [{ t: 'goatman', n: 10, gap: 0.8 }, { t: 'skeleton', n: 8 + extra, gap: 1.1, at: 3 }],
+    [{ t: 'cow', n: 5 + beef, gap: 2.0 }, { t: 'fallen', n: 16 + swarm, gap: 0.4, at: 2 }],
+    [{ t: 'skeleton', n: 10 + extra, gap: 1.0 }, { t: 'cow', n: 4 + beef, gap: 2.0, at: 3 }, { t: 'goatman', n: 8, gap: 0.9, at: 5 }],
+    [{ t: 'cow', n: 6 + beef, gap: 1.9 }, { t: 'fallen', n: 20 + swarm, gap: 0.35, at: 2 }, { t: 'goatman', n: 8, gap: 0.8, at: 5 }],
+    [{ t: 'skeleton', n: 12 + extra, gap: 0.9 }, { t: 'cow', n: 6 + beef, gap: 1.8, at: 3 }, { t: 'fallen', n: 18 + swarm, gap: 0.35, at: 6 }],
+    [{ t: 'diablo', n: 1, gap: 0, at: 1 }, { t: 'cow', n: 4 + beef, gap: 2.0, at: 4 }, { t: 'skeleton', n: 8 + extra, gap: 1.1, at: 7 }, { t: 'fallen', n: 16 + swarm, gap: 0.4, at: 9 }],
+  ];
+  return w;
+}
+
+export const ACTS = [
   {
     id: 1,
-    name: '푸른 초원',
-    pathName: 'S자 길',
-    theme: 'meadow',
-    tagline: '산들바람이 부는 동글동글 초원길',
+    act: 'ACT I',
+    name: '자매단 야영지',
+    pathName: '비 내리는 석재 길',
+    theme: 'act1',
+    weather: 'rain',
+    tagline: '차가운 빗줄기 아래, 무너진 석재 길을 지켜라',
     hpMul: 1,
+    goldMul: 1,
     startGold: 220,
     lives: 20,
     difficulty: '★☆☆',
+    reward: 10,
     lanes: [
       [
         { x: -24, y: 92 },
@@ -290,54 +339,21 @@ export const STAGES = [
       { x: 160, y: 452 },
       { x: 270, y: 450 },
     ],
-    waves: [
-      [{ t: 'slime', n: 6, gap: 1.0 }],
-      [{ t: 'slime', n: 8, gap: 0.85 }],
-      [
-        { t: 'slime', n: 6, gap: 0.8 },
-        { t: 'bat', n: 4, gap: 0.6, at: 3 },
-      ],
-      [{ t: 'bat', n: 10, gap: 0.5 }],
-      [
-        { t: 'slime', n: 8, gap: 0.8 },
-        { t: 'golem', n: 1, gap: 0, at: 4 },
-      ],
-      [
-        { t: 'golem', n: 3, gap: 2.2 },
-        { t: 'slime', n: 6, gap: 0.9, at: 1 },
-      ],
-      [
-        { t: 'bat', n: 8, gap: 0.45 },
-        { t: 'fairy', n: 1, gap: 0, at: 2 },
-        { t: 'slime', n: 6, gap: 0.8, at: 4 },
-      ],
-      [
-        { t: 'golem', n: 4, gap: 2.0 },
-        { t: 'fairy', n: 1, gap: 0, at: 1 },
-        { t: 'bat', n: 8, gap: 0.5, at: 6 },
-      ],
-      [
-        { t: 'golem', n: 5, gap: 1.8 },
-        { t: 'bat', n: 10, gap: 0.4, at: 5 },
-        { t: 'fairy', n: 2, gap: 1.5, at: 8 },
-      ],
-      [
-        { t: 'boss', n: 1, gap: 0 },
-        { t: 'slime', n: 10, gap: 0.6, at: 2 },
-        { t: 'golem', n: 2, gap: 2, at: 6 },
-      ],
-    ],
   },
   {
     id: 2,
-    name: '모래 협곡',
-    pathName: '두 갈래 길',
-    theme: 'canyon',
-    tagline: '노을빛 절벽 사이, 두 길이 하나로 모여요',
-    hpMul: 1.3,
-    startGold: 240,
+    act: 'ACT II',
+    name: '루트 골레인',
+    pathName: '모래 사원 길',
+    theme: 'act2',
+    weather: 'sand',
+    tagline: '모래바람이 삼킨 사원 길, 두 갈래가 하나로 모인다',
+    hpMul: 1.4,
+    goldMul: 1.15,
+    startGold: 300,
     lives: 20,
     difficulty: '★★☆',
+    reward: 20,
     lanes: [
       [
         { x: -24, y: 120 },
@@ -376,62 +392,21 @@ export const STAGES = [
       { x: 100, y: 540 },
       { x: 270, y: 60 },
     ],
-    waves: [
-      [
-        { t: 'slime', n: 5, gap: 0.9 },
-        { t: 'bat', n: 4, gap: 0.6, at: 2 },
-      ],
-      [
-        { t: 'slime', n: 8, gap: 0.8 },
-        { t: 'golem', n: 1, gap: 0, at: 3 },
-      ],
-      [{ t: 'bat', n: 12, gap: 0.45 }],
-      [
-        { t: 'golem', n: 2, gap: 2.4 },
-        { t: 'slime', n: 8, gap: 0.8, at: 1 },
-      ],
-      [
-        { t: 'fairy', n: 1, gap: 0, at: 1 },
-        { t: 'slime', n: 10, gap: 0.7 },
-        { t: 'bat', n: 6, gap: 0.5, at: 5 },
-      ],
-      [
-        { t: 'golem', n: 4, gap: 2.0 },
-        { t: 'bat', n: 10, gap: 0.45, at: 4 },
-      ],
-      [
-        { t: 'fairy', n: 2, gap: 2 },
-        { t: 'golem', n: 3, gap: 2.2, at: 1 },
-        { t: 'slime', n: 8, gap: 0.7, at: 6 },
-      ],
-      [
-        { t: 'bat', n: 14, gap: 0.38 },
-        { t: 'golem', n: 4, gap: 1.8, at: 3 },
-        { t: 'fairy', n: 2, gap: 1.5, at: 7 },
-      ],
-      [
-        { t: 'golem', n: 6, gap: 1.7 },
-        { t: 'fairy', n: 3, gap: 1.5, at: 3 },
-        { t: 'slime', n: 12, gap: 0.6, at: 8 },
-      ],
-      [
-        { t: 'boss', n: 1, gap: 0, at: 1 },
-        { t: 'bat', n: 12, gap: 0.4, at: 3 },
-        { t: 'golem', n: 3, gap: 2, at: 7 },
-        { t: 'fairy', n: 2, gap: 1.5, at: 10 },
-      ],
-    ],
   },
   {
     id: 3,
-    name: '마법 숲',
-    pathName: '긴 회랑',
-    theme: 'forest',
-    tagline: '별이 내려앉은 고목숲, 구불구불 긴 회랑',
-    hpMul: 1.75,
-    startGold: 260,
+    act: 'ACT III',
+    name: '쿠라스트 밀림',
+    pathName: '늪지 유적 길',
+    theme: 'act3',
+    weather: 'fog',
+    tagline: '독안개가 깔린 밀림, 구불구불한 유적 회랑',
+    hpMul: 2.05,
+    goldMul: 1.3,
+    startGold: 380,
     lives: 20,
-    difficulty: '★★★',
+    difficulty: '★★☆',
+    reward: 30,
     lanes: [
       [
         { x: -24, y: 70 },
@@ -458,278 +433,133 @@ export const STAGES = [
       { x: 170, y: 455 },
       { x: 300, y: 455 },
     ],
-    waves: [
+  },
+  {
+    id: 4,
+    act: 'ACT IV',
+    name: '혼돈의 성역',
+    pathName: '용암 대리석 길',
+    theme: 'act4',
+    weather: 'ember',
+    tagline: '끓는 용암과 검은 대리석, 지옥의 성역',
+    hpMul: 2.45,
+    goldMul: 1.45,
+    startGold: 430,
+    lives: 20,
+    difficulty: '★★★',
+    reward: 40,
+    lanes: [
       [
-        { t: 'slime', n: 6, gap: 0.9 },
-        { t: 'bat', n: 6, gap: 0.5, at: 2 },
+        { x: -24, y: 80 },
+        { x: 340, y: 80 },
+        { x: 340, y: 190 },
+        { x: 60, y: 190 },
+        { x: 60, y: 300 },
+        { x: 340, y: 300 },
+        { x: 340, y: 410 },
+        { x: 60, y: 410 },
+        { x: 60, y: 510 },
+        { x: 414, y: 510 },
+      ],
+    ],
+    slots: [
+      { x: 40, y: 135 },
+      { x: 180, y: 135 },
+      { x: 290, y: 135 },
+      { x: 150, y: 245 },
+      { x: 260, y: 245 },
+      { x: 40, y: 355 },
+      { x: 190, y: 355 },
+      { x: 300, y: 355 },
+      { x: 150, y: 460 },
+      { x: 300, y: 460 },
+    ],
+  },
+  {
+    id: 5,
+    act: 'ACT V',
+    name: '아리앗 산 성채',
+    pathName: '눈보라 세계석 길',
+    theme: 'act5',
+    weather: 'snow',
+    tagline: '눈보라 몰아치는 성채, 세계석으로 향하는 마지막 길',
+    hpMul: 2.6,
+    goldMul: 1.6,
+    startGold: 660,
+    lives: 20,
+    difficulty: '★★★',
+    reward: 50,
+    lanes: [
+      [
+        { x: -24, y: 96 },
+        { x: 120, y: 96 },
+        { x: 120, y: 240 },
+        { x: 40, y: 240 },
+        { x: 40, y: 370 },
+        { x: 180, y: 370 },
+        { x: 180, y: 470 },
+        { x: 300, y: 470 },
+        { x: 300, y: 540 },
+        { x: 414, y: 540 },
       ],
       [
-        { t: 'golem', n: 2, gap: 2.2 },
-        { t: 'slime', n: 8, gap: 0.7, at: 1 },
+        { x: -24, y: 470 },
+        { x: 70, y: 470 },
+        { x: 70, y: 330 },
+        { x: 180, y: 330 },
+        { x: 180, y: 470 },
+        { x: 300, y: 470 },
+        { x: 300, y: 540 },
+        { x: 414, y: 540 },
       ],
-      [
-        { t: 'bat', n: 14, gap: 0.4 },
-        { t: 'fairy', n: 1, gap: 0, at: 3 },
-      ],
-      [
-        { t: 'golem', n: 3, gap: 2.0 },
-        { t: 'bat', n: 10, gap: 0.45, at: 4 },
-      ],
-      [
-        { t: 'fairy', n: 2, gap: 2 },
-        { t: 'slime', n: 12, gap: 0.6, at: 1 },
-        { t: 'golem', n: 2, gap: 2.4, at: 6 },
-      ],
-      [
-        { t: 'golem', n: 5, gap: 1.8 },
-        { t: 'bat', n: 12, gap: 0.38, at: 3 },
-        { t: 'fairy', n: 1, gap: 0, at: 6 },
-      ],
-      [
-        { t: 'bat', n: 16, gap: 0.32 },
-        { t: 'golem', n: 4, gap: 1.9, at: 2 },
-        { t: 'fairy', n: 2, gap: 1.6, at: 6 },
-      ],
-      [
-        { t: 'golem', n: 6, gap: 1.7 },
-        { t: 'fairy', n: 3, gap: 1.6, at: 3 },
-        { t: 'slime', n: 12, gap: 0.55, at: 7 },
-      ],
-      [
-        { t: 'boss', n: 1, gap: 0 },
-        { t: 'bat', n: 14, gap: 0.35, at: 3 },
-        { t: 'golem', n: 4, gap: 2, at: 6 },
-        { t: 'fairy', n: 2, gap: 1.5, at: 9 },
-      ],
-      [
-        { t: 'boss', n: 1, gap: 0, at: 1 },
-        { t: 'boss', n: 1, gap: 0, at: 12 },
-        { t: 'golem', n: 6, gap: 1.6, at: 4 },
-        { t: 'bat', n: 16, gap: 0.3, at: 8 },
-        { t: 'fairy', n: 3, gap: 1.4, at: 12 },
-      ],
+    ],
+    slots: [
+      { x: 60, y: 150 },
+      { x: 170, y: 200 },
+      { x: 150, y: 290 },
+      { x: 100, y: 430 },
+      { x: 240, y: 420 },
+      { x: 340, y: 430 },
+      { x: 350, y: 500 },
+      { x: 200, y: 545 },
+      { x: 110, y: 525 },
+      { x: 270, y: 520 },
     ],
   },
 ];
 
-// ---------------- v0.5: 전 스테이지 20웨이브 ----------------
-export const WAVE_TOTAL = 20;
+ACTS.forEach((s) => {
+  s.waves = buildWaves(s.id - 1);
+});
 
-// 11웨이브부터 체력·이동속도를 웨이브에 맞춰 함께 올린다(1~10은 기존 그대로).
-export const waveHpMul = (waveNo) => (waveNo <= 10 ? 1 : 1 + 0.11 * (waveNo - 10));
-export const waveSpeedMul = (waveNo) => (waveNo <= 10 ? 1 : 1 + 0.012 * (waveNo - 10));
-
-// 10웨이브 중간 보스
-const MID_BOSS = {
-  1: [
-    { t: 'boss', n: 1, gap: 0 },
-    { t: 'slime', n: 10, gap: 0.6, at: 2 },
-    { t: 'golem', n: 2, gap: 2, at: 6 },
-  ],
-  2: [
-    { t: 'boss', n: 1, gap: 0, at: 1 },
-    { t: 'bat', n: 12, gap: 0.4, at: 3 },
-    { t: 'golem', n: 3, gap: 2, at: 7 },
-    { t: 'fairy', n: 2, gap: 1.5, at: 10 },
-  ],
-  3: [
-    { t: 'boss', n: 1, gap: 0 },
-    { t: 'bat', n: 14, gap: 0.35, at: 3 },
-    { t: 'golem', n: 4, gap: 2, at: 6 },
-    { t: 'fairy', n: 2, gap: 1.5, at: 9 },
-  ],
-};
-
-// 11~19웨이브: 수·조합·압박을 단계적으로 올린다.
-const LATE_WAVES = {
-  1: [
-    [
-      { t: 'slime', n: 12, gap: 0.55 },
-      { t: 'bat', n: 10, gap: 0.4, at: 3 },
-      { t: 'golem', n: 2, gap: 2.2, at: 6 },
-    ],
-    [
-      { t: 'golem', n: 5, gap: 1.9 },
-      { t: 'fairy', n: 2, gap: 1.6, at: 2 },
-      { t: 'bat', n: 12, gap: 0.38, at: 4 },
-    ],
-    [
-      { t: 'bat', n: 18, gap: 0.32 },
-      { t: 'slime', n: 14, gap: 0.5, at: 2 },
-      { t: 'golem', n: 3, gap: 2.1, at: 6 },
-    ],
-    [
-      { t: 'golem', n: 6, gap: 1.8 },
-      { t: 'fairy', n: 3, gap: 1.5, at: 2 },
-      { t: 'bat', n: 14, gap: 0.36, at: 5 },
-    ],
-    [
-      { t: 'slime', n: 18, gap: 0.45 },
-      { t: 'golem', n: 5, gap: 1.9, at: 3 },
-      { t: 'fairy', n: 2, gap: 1.5, at: 8 },
-    ],
-    [
-      { t: 'bat', n: 20, gap: 0.3 },
-      { t: 'golem', n: 7, gap: 1.7, at: 2 },
-      { t: 'fairy', n: 3, gap: 1.5, at: 6 },
-    ],
-    [
-      { t: 'golem', n: 8, gap: 1.6 },
-      { t: 'bat', n: 18, gap: 0.32, at: 3 },
-      { t: 'fairy', n: 3, gap: 1.4, at: 7 },
-    ],
-    [
-      { t: 'golem', n: 9, gap: 1.5 },
-      { t: 'fairy', n: 4, gap: 1.3, at: 2 },
-      { t: 'bat', n: 22, gap: 0.28, at: 5 },
-    ],
-    [
-      { t: 'golem', n: 10, gap: 1.4 },
-      { t: 'bat', n: 24, gap: 0.26, at: 2 },
-      { t: 'fairy', n: 4, gap: 1.2, at: 6 },
-      { t: 'slime', n: 16, gap: 0.4, at: 9 },
-    ],
-  ],
-  2: [
-    [
-      { t: 'slime', n: 14, gap: 0.6 },
-      { t: 'bat', n: 12, gap: 0.4, at: 2 },
-      { t: 'golem', n: 2, gap: 2, at: 5 },
-    ],
-    [
-      { t: 'golem', n: 6, gap: 1.8 },
-      { t: 'fairy', n: 2, gap: 1.5, at: 2 },
-      { t: 'bat', n: 14, gap: 0.36, at: 4 },
-    ],
-    [
-      { t: 'bat', n: 20, gap: 0.3 },
-      { t: 'golem', n: 4, gap: 2, at: 3 },
-      { t: 'slime', n: 12, gap: 0.5, at: 6 },
-    ],
-    [
-      { t: 'golem', n: 7, gap: 1.7 },
-      { t: 'fairy', n: 3, gap: 1.5, at: 2 },
-      { t: 'bat', n: 16, gap: 0.34, at: 5 },
-    ],
-    [
-      { t: 'slime', n: 20, gap: 0.42 },
-      { t: 'golem', n: 6, gap: 1.8, at: 3 },
-      { t: 'fairy', n: 2, gap: 1.5, at: 8 },
-    ],
-    [
-      { t: 'bat', n: 22, gap: 0.28 },
-      { t: 'golem', n: 8, gap: 1.6, at: 2 },
-      { t: 'fairy', n: 3, gap: 1.4, at: 6 },
-    ],
-    [
-      { t: 'golem', n: 9, gap: 1.5 },
-      { t: 'bat', n: 20, gap: 0.3, at: 3 },
-      { t: 'fairy', n: 3, gap: 1.4, at: 7 },
-    ],
-    [
-      { t: 'golem', n: 10, gap: 1.45 },
-      { t: 'fairy', n: 4, gap: 1.3, at: 2 },
-      { t: 'bat', n: 24, gap: 0.26, at: 5 },
-    ],
-    [
-      { t: 'golem', n: 11, gap: 1.35 },
-      { t: 'bat', n: 26, gap: 0.24, at: 2 },
-      { t: 'fairy', n: 4, gap: 1.2, at: 6 },
-      { t: 'slime', n: 18, gap: 0.38, at: 9 },
-    ],
-  ],
-  3: [
-    [
-      { t: 'golem', n: 6, gap: 1.7 },
-      { t: 'slime', n: 14, gap: 0.5 },
-      { t: 'bat', n: 12, gap: 0.4, at: 3 },
-    ],
-    [
-      { t: 'fairy', n: 3, gap: 1.5 },
-      { t: 'golem', n: 7, gap: 1.6, at: 1 },
-      { t: 'bat', n: 16, gap: 0.34, at: 4 },
-    ],
-    [
-      { t: 'bat', n: 22, gap: 0.28 },
-      { t: 'golem', n: 5, gap: 1.9, at: 2 },
-      { t: 'fairy', n: 3, gap: 1.4, at: 6 },
-    ],
-    [
-      { t: 'golem', n: 8, gap: 1.55 },
-      { t: 'bat', n: 18, gap: 0.3, at: 3 },
-      { t: 'fairy', n: 3, gap: 1.4, at: 7 },
-    ],
-    [
-      { t: 'slime', n: 20, gap: 0.4 },
-      { t: 'golem', n: 7, gap: 1.7, at: 2 },
-      { t: 'fairy', n: 3, gap: 1.4, at: 8 },
-    ],
-    [
-      { t: 'golem', n: 9, gap: 1.5 },
-      { t: 'bat', n: 22, gap: 0.27, at: 2 },
-      { t: 'fairy', n: 4, gap: 1.3, at: 6 },
-    ],
-    [
-      { t: 'golem', n: 10, gap: 1.45 },
-      { t: 'bat', n: 24, gap: 0.25, at: 3 },
-      { t: 'fairy', n: 4, gap: 1.3, at: 7 },
-    ],
-    [
-      { t: 'golem', n: 11, gap: 1.4 },
-      { t: 'fairy', n: 4, gap: 1.2, at: 2 },
-      { t: 'bat', n: 26, gap: 0.24, at: 5 },
-    ],
-    [
-      { t: 'golem', n: 12, gap: 1.3 },
-      { t: 'bat', n: 28, gap: 0.22, at: 2 },
-      { t: 'fairy', n: 5, gap: 1.2, at: 6 },
-      { t: 'slime', n: 18, gap: 0.35, at: 9 },
-    ],
-  ],
-};
-
-// 20웨이브 최종 보스: 더 튼튼하고 보상 골드가 풍성하다.
-const FINAL_WAVE = {
-  1: [
-    { t: 'finalboss', n: 1, gap: 0, at: 1 },
-    { t: 'golem', n: 6, gap: 1.9, at: 5 },
-    { t: 'bat', n: 18, gap: 0.3, at: 8 },
-    { t: 'fairy', n: 3, gap: 1.4, at: 12 },
-  ],
-  2: [
-    { t: 'finalboss', n: 1, gap: 0, at: 1 },
-    { t: 'golem', n: 7, gap: 1.8, at: 5 },
-    { t: 'bat', n: 20, gap: 0.28, at: 8 },
-    { t: 'fairy', n: 3, gap: 1.4, at: 12 },
-  ],
-  3: [
-    { t: 'finalboss', n: 1, gap: 0, at: 1 },
-    { t: 'golem', n: 8, gap: 1.7, at: 4 },
-    { t: 'bat', n: 24, gap: 0.26, at: 7 },
-    { t: 'fairy', n: 4, gap: 1.3, at: 11 },
-  ],
-};
-
-for (const stage of STAGES) {
-  stage.waves = [...stage.waves.slice(0, 9), MID_BOSS[stage.id], ...LATE_WAVES[stage.id], FINAL_WAVE[stage.id]];
-}
+// 하위 호환: 이전 코드·검증 스크립트가 STAGES 이름을 쓰던 곳을 위해 함께 내보낸다.
+export const STAGES = ACTS;
 
 export const SKILLS = {
   meteor: {
     id: 'meteor',
-    name: '별똥별',
+    name: '유성우',
     emoji: '☄️',
     cd: 25,
     damage: 190,
     radius: 64,
-    desc: '지정한 곳에 별똥별을 떨어뜨려 광역 피해',
+    desc: '지정한 곳에 유성을 떨어뜨려 광역 피해',
   },
   freeze: {
     id: 'freeze',
-    name: '얼음 마법',
+    name: '빙결',
     emoji: '🧊',
     cd: 40,
     duration: 3.5,
-    desc: '모든 적을 3.5초 동안 얼려요',
+    desc: '모든 악마를 3.5초 동안 얼려요',
   },
+};
+
+// 이전 v0.5 타워 ID → 새 영웅 ID (계정 저장소 마이그레이션용)
+export const LEGACY_TOWER_MAP = {
+  archer: 'amazon',
+  bomber: 'paladin',
+  frost: 'sorceress',
+  sniper: 'necromancer',
+  lurker: 'barbarian',
 };

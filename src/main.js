@@ -1,21 +1,21 @@
 import './style.css';
-import { STAGES, TOWERS, ENEMIES, SKILLS, TOWER_ORDER, ENEMY_ORDER, FIELD, WAVE_TOTAL } from './data.js';
+import { STAGES, HEROES, ENEMIES, SKILLS, HERO_ORDER, ENEMY_ORDER, FIELD, WAVE_TOTAL } from './data.js';
 import { Game, TARGET_LABEL } from './engine.js';
-import { createBackground, drawGame, drawMiniMap, drawEnemyIcon } from './render.js';
+import { createBackground, drawGame, drawMiniMap, drawEnemyIcon, preloadAssets } from './render.js';
 import { playMusic, stopMusic, duckMusic, sfx, toggleMuted, isMuted, onMuteChange, audioDebug, resetDebugPlays } from './audio.js';
 import { account, CLEAR_REWARD, UPGRADE_COST, UPGRADE_STEP } from './account.js';
 
 const app = document.getElementById('app');
 
-// 이모지·기호 글꼴에 기대지 않도록 UI 아이콘은 인라인 SVG로 그린다.
+// 아이콘은 인라인 SVG로 그린다(이모지 글꼴 의존 없이 어디서나 같은 모양).
 const I = {
-  coin: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6" fill="#ffd166" stroke="#e0a63a" stroke-width="2"/><circle cx="12" cy="12" r="5.6" fill="#ffeab0"/><path d="M9.6 12.2l1.8 1.8 3.2-3.6" fill="none" stroke="#d79a26" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  heart: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4S4.2 15.6 4.2 10.2A4.5 4.5 0 0112 7.2a4.5 4.5 0 017.8 3c0 5.4-7.8 10.2-7.8 10.2z" fill="#ff91a6" stroke="#e0667c" stroke-width="1.7"/></svg>`,
-  flag: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 21V4" stroke="#6b5645" stroke-width="2.3" stroke-linecap="round"/><path d="M7.4 5h9.4l-2.7 3.6L16.8 12H7.4z" fill="#8fd07e" stroke="#5e9c52" stroke-width="1.4"/></svg>`,
-  meteor: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 6.4l5.6 1.8M2.8 12.4l4.6.9M9.2 2.6l1.8 5.2" stroke="#ef9a3c" stroke-width="2" stroke-linecap="round"/><circle cx="15.4" cy="14.6" r="5.8" fill="#ffb54b" stroke="#e08a2a" stroke-width="1.6"/><circle cx="13.4" cy="12.6" r="2" fill="#fff3cf"/></svg>`,
-  ice: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4v17.2M4.3 7.7l15.4 8.6M19.7 7.7L4.3 16.3" stroke="#63b9e0" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6" fill="#cdefff"/></svg>`,
-  book: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 5.6A2.4 2.4 0 016.6 3.2H12v17.6H6.6a2.4 2.4 0 00-2.4 2.4z" fill="#ffe6a8" stroke="#c9962f" stroke-width="1.6"/><path d="M19.8 5.6a2.4 2.4 0 00-2.4-2.4H12v17.6h5.4a2.4 2.4 0 012.4 2.4z" fill="#fff6dd" stroke="#c9962f" stroke-width="1.6"/></svg>`,
-  help: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.4" fill="#fffdf7" stroke="#c9b8a5" stroke-width="1.7"/><path d="M9.3 9.2a2.8 2.8 0 015.4.8c0 1.9-2.7 2-2.7 3.7" fill="none" stroke="#8a7666" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.25" fill="#8a7666"/></svg>`,
+  coin: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6" fill="#c9a24a" stroke="#7d5c1c" stroke-width="1.8"/><circle cx="12" cy="12" r="6" fill="#e8c46a"/><path d="M12 8.4v7.2M9.4 10.2h5.2M9.4 13.8h5.2" stroke="#6b4a10" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  heart: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4S4.2 15.6 4.2 10.2A4.5 4.5 0 0112 7.2a4.5 4.5 0 017.8 3c0 5.4-7.8 10.2-7.8 10.2z" fill="#a41f24" stroke="#e0864a" stroke-width="1.5"/></svg>`,
+  flag: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 21V4" stroke="#c9a24a" stroke-width="2.1" stroke-linecap="round"/><path d="M7.4 5h9.4l-2.7 3.6L16.8 12H7.4z" fill="#8e1d22" stroke="#c9a24a" stroke-width="1.2"/></svg>`,
+  meteor: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 6.4l5.6 1.8M2.8 12.4l4.6.9M9.2 2.6l1.8 5.2" stroke="#e0733a" stroke-width="2" stroke-linecap="round"/><circle cx="15.4" cy="14.6" r="5.8" fill="#b73a1c" stroke="#e8884a" stroke-width="1.5"/><circle cx="13.6" cy="12.8" r="1.9" fill="#ffd08a"/></svg>`,
+  ice: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4v17.2M4.3 7.7l15.4 8.6M19.7 7.7L4.3 16.3" stroke="#6fb8dd" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="2.4" fill="#d8f2ff"/></svg>`,
+  book: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 5.6A2.4 2.4 0 016.6 3.2H12v17.6H6.6a2.4 2.4 0 00-2.4 2.4z" fill="#5a4526" stroke="#c9a24a" stroke-width="1.4"/><path d="M19.8 5.6a2.4 2.4 0 00-2.4-2.4H12v17.6h5.4a2.4 2.4 0 012.4 2.4z" fill="#6d5430" stroke="#c9a24a" stroke-width="1.4"/></svg>`,
+  help: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.4" fill="#1a1512" stroke="#c9a24a" stroke-width="1.5"/><path d="M9.3 9.2a2.8 2.8 0 015.4.8c0 1.9-2.7 2-2.7 3.7" fill="none" stroke="#e0cfa8" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.2" fill="#e0cfa8"/></svg>`,
   back: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   pause: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.6" height="14" rx="1.8" fill="currentColor"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.8" fill="currentColor"/></svg>`,
   play: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 5.6l10 6.4-10 6.4z" fill="currentColor"/></svg>`,
@@ -23,89 +23,104 @@ const I = {
   soundOn: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.4h3.6L12 5.8v12.4L7.6 14.6H4z" fill="currentColor"/><path d="M15.4 8.7a4.9 4.9 0 010 6.6M18 6.1a8.4 8.4 0 010 11.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
   soundOff: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.4h3.6L12 5.8v12.4L7.6 14.6H4z" fill="currentColor"/><path d="M15.6 9.5l4.8 5M20.4 9.5l-4.8 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
   star: (on) =>
-    `<svg class="star-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.7 5.4 6 .9-4.35 4.2 1.03 6L12 17.05 6.62 19.9l1.03-6L3.3 9.7l6-.9z" fill="${on ? '#ffcf5c' : '#e3d8c8'}" stroke="${on ? '#e2a93a' : '#d6cabb'}" stroke-width="1.5"/></svg>`,
-  diff: (n) => [1, 2, 3].map((i) => `<svg class="diff-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.7 5.4 6 .9-4.35 4.2 1.03 6L12 17.05 6.62 19.9l1.03-6L3.3 9.7l6-.9z" fill="${i <= n ? '#ffcf5c' : '#ece2d4'}" stroke="${i <= n ? '#e2a93a' : '#ddd0be'}" stroke-width="1.4"/></svg>`).join(''),
-  user: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.4" r="4.1" fill="#ffd9b0" stroke="#d9a97a" stroke-width="1.6"/><path d="M4.4 20.2c0-3.9 3.4-6.2 7.6-6.2s7.6 2.3 7.6 6.2z" fill="#bfe0ff" stroke="#88b7de" stroke-width="1.6"/></svg>`,
-  train: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4V8.2" stroke="#5f8f4c" stroke-width="2.4" stroke-linecap="round"/><path d="M7.4 12.6L12 7.6l4.6 5" fill="none" stroke="#5f8f4c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 20.4h14" stroke="#5f8f4c" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+    `<svg class="star-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.7 5.4 6 .9-4.35 4.2 1.03 6L12 17.05 6.62 19.9l1.03-6L3.3 9.7l6-.9z" fill="${on ? '#e8c46a' : '#3b3227'}" stroke="${on ? '#a8832a' : '#4a3f30'}" stroke-width="1.5"/></svg>`,
+  diff: (n) => [1, 2, 3].map((i) => `<svg class="diff-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.7 5.4 6 .9-4.35 4.2 1.03 6L12 17.05 6.62 19.9l1.03-6L3.3 9.7l6-.9z" fill="${i <= n ? '#e8c46a' : '#3b3227'}" stroke="${i <= n ? '#a8832a' : '#4a3f30'}" stroke-width="1.4"/></svg>`).join(''),
+  user: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.4" r="4.1" fill="#c9a24a" stroke="#7d5c1c" stroke-width="1.4"/><path d="M4.4 20.2c0-3.9 3.4-6.2 7.6-6.2s7.6 2.3 7.6 6.2z" fill="#4a3a24" stroke="#c9a24a" stroke-width="1.4"/></svg>`,
+  train: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4V8.2" stroke="#c9a24a" stroke-width="2.2" stroke-linecap="round"/><path d="M7.4 12.6L12 7.6l4.6 5" fill="none" stroke="#c9a24a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 20.4h14" stroke="#c9a24a" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+  skull: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c-4.6 0-7.4 3-7.4 7.2 0 2.6 1.1 4.2 2.6 5.2v3.4h9.6v-3.4c1.5-1 2.6-2.6 2.6-5.2 0-4.2-2.8-7.2-7.4-7.2z" fill="#c9bda2" stroke="#6b5a3c" stroke-width="1.2"/><circle cx="9.2" cy="10.4" r="1.8" fill="#150f0c"/><circle cx="14.8" cy="10.4" r="1.8" fill="#150f0c"/><path d="M12 14.4v1.8" stroke="#6b5a3c" stroke-width="1.4"/></svg>`,
 };
 
 const fmtNum = (n) => (Math.round(n * 10) / 10).toString();
+// 받침 유무에 맞는 목적격 조사 (성채'를' / 골레인'을')
+const josa = (word) => {
+  const ch = word.charCodeAt(word.length - 1);
+  const hasBatchim = ch >= 0xac00 && ch <= 0xd7a3 ? (ch - 0xac00) % 28 !== 0 : true;
+  return hasBatchim ? '을' : '를';
+};
 const pctText = (mul) => `+${Math.round((mul - 1) * 100)}%`;
+
+function heroTrait(d) {
+  if (d.attack === 'multishot') return `${d.levels[2].shots}발 부채꼴`;
+  if (d.attack === 'frozenorb') return `빙결 ${Math.round(d.levels[2].slow * 100)}%`;
+  if (d.attack === 'whirlwind') return '360° 광역';
+  if (d.attack === 'hammer') return `나선 망치 ${d.evolve.tiers[0].hammers}개`;
+  if (d.attack === 'bonespear') return `일자 관통 ${d.evolve.tiers[0].lines}줄`;
+  return '단일';
+}
 
 const dexRows = (list, kind) =>
   list
     .map((id) => {
-      const d = kind === 'tower' ? TOWERS[id] : ENEMIES[id];
-      const mul = kind === 'tower' ? account.multiplier(id) : 1;
+      const d = kind === 'hero' ? HEROES[id] : ENEMIES[id];
+      const mul = kind === 'hero' ? account.multiplier(id) : 1;
       const meta =
-        kind === 'tower'
+        kind === 'hero'
           ? [
-              `건설 ${d.cost}G`,
+              `소환 ${d.cost}G`,
               `공격력 ${fmtNum(d.levels[0].dmg * mul)}~${fmtNum(d.levels[2].dmg * mul)}`,
               mul > 1 ? `영구강화 ${pctText(mul)}` : '',
               `사거리 ${d.levels[0].range}`,
-              d.splash ? `범위 ${d.levels[2].splash || d.splash}` : '',
-              d.pierce ? `일자 관통 ${d.levels[0].lines || 1}줄` : '',
-              d.levels[0].slow ? `둔화 ${Math.round(d.levels[0].slow * 100)}~${Math.round(d.levels[2].slow * 100)}%` : '',
-              d.magic ? '마법 피해' : '물리 피해',
-              d.evolve ? `진화 ${d.evolve.cost}G` : '',
+              d.damageType === 'magic' ? '마법 피해' : '물리 피해',
+              `진화 ${d.evolve.cost}G`,
             ]
           : [
               `체력 ${d.hp}`,
               `이속 ${d.speed}`,
               `보상 ${d.gold}G`,
               d.armor ? `물리 저항 ${Math.round(d.armor * 100)}%` : '',
-              d.heal ? '주변 치유, 보호막' : '',
+              d.aura ? (d.aura.type === 'poison' ? '독 오라' : '화염 오라') : '',
             ];
+      const img = kind === 'hero' ? d.image : d.icon;
       return `
       <div class="dex-row">
-        <img src="${d.icon}" alt="${d.name}">
+        <div class="dex-thumb"><img src="${img}" alt="${d.name}"></div>
         <div class="dex-info">
-          <h4>${d.name}${kind === 'enemy' ? '' : `<span>${d.role}</span>`}</h4>
-          <p>${kind === 'tower' ? d.desc : d.note}</p>
+          <h4>${d.name}${kind === 'hero' ? `<span>${d.role}</span>` : ''}</h4>
+          <p>${kind === 'hero' ? d.desc : d.note}</p>
           <div class="dex-meta">${meta.filter(Boolean).map((m) => `<span>${m}</span>`).join('')}</div>
-          ${kind === 'tower' && d.evolve ? `<p class="dex-evo"><b>★ 진화</b> ${d.evolve.effect} — ${d.evolve.desc}<br><i>진화 후에도 Lv.1 → Lv.2 → Lv.3(MAX)까지 3단계 더 강화할 수 있어요.</i></p>` : ''}
+          ${kind === 'hero' ? `<p class="dex-evo"><b>★ ${d.skill}</b> → <b class="evo-name">${d.evolve.skill}</b> · ${d.evolve.effect}<br><i>${d.evolve.desc}</i><br><i>진화 후에도 Lv.1 → Lv.2 → Lv.3(MAX)까지 3단계 더 강화할 수 있어요.</i></p>` : ''}
         </div>
       </div>`;
     })
     .join('');
 
 const codexHTML = () => `
-  <div class="section-title">타워 5종</div>
-  ${dexRows(TOWER_ORDER, 'tower')}
-  <div class="section-title">적 6종</div>
+  <div class="section-title">영웅 5종</div>
+  ${dexRows(HERO_ORDER, 'hero')}
+  <div class="section-title">악마 6종</div>
   ${dexRows(ENEMY_ORDER, 'enemy')}
-  <div class="tip">상성 팁 — <b>바위 골렘</b>은 물리 피해를 45% 줄여요. <b>별빛 저격수</b>의 마법 피해가 답! <b>치유 요정</b>은 주변을 계속 낫게 하니 먼저 잡아 주세요. 20웨이브의 <b>별을 삼킨 대왕</b>은 더 튼튼하니 마지막 웨이브 전에 진화·영구 강화를 끝내 두세요.</div>`;
+  <div class="tip">상성 팁 — <b>스켈레톤</b>은 물리 피해를 55% 줄여요. <b>소서리스 · 팔라딘 · 네크로맨서</b>의 마법 피해가 답! <b>안다리엘</b>은 독 오라로 주변 악마를 치유하고, <b>디아블로</b>는 화염 오라로 주변을 가속하니 오라 범위째로 쓸어버리세요. 20웨이브의 <b>디아블로</b> 전에 진화·영구 강화를 끝내 두세요.</div>`;
 
 // 계정·영구 금전은 화면을 그리기 전에 복원한다(새로고침해도 로그인·금전 유지).
 account.init();
+preloadAssets();
 
 app.innerHTML = `
   <section class="screen active" id="screen-home">
     <div class="hero">
-      <img class="hero-img" src="${import.meta.env.BASE_URL}assets/banner.webp" alt="코코의 별빛 디펜스">
+      <img class="hero-img" src="${import.meta.env.BASE_URL}assets/banner-d2.webp" alt="디아블로 II 타워 디펜스">
       <div class="hero-shade"></div>
       <div class="hero-title">
-        <div class="brand-chip">운빨 0% 정통 전략 타워 디펜스</div>
-        <h1>코코의<br><em>별빛</em> 디펜스</h1>
-        <p>길을 지키는 귀여운 친구들</p>
+        <div class="brand-chip">운빨 0% 다크 판타지 전략 디펜스</div>
+        <h1>디아블로 II<br><em>타워</em> 디펜스</h1>
+        <p>어둠의 군단을 막아라</p>
       </div>
     </div>
     <div class="home-body">
       <div class="account-bar" id="account-bar"></div>
-      <button class="big-btn" id="btn-start">스테이지 선택하기 <span class="arrow">${I.play}</span></button>
+      <button class="big-btn" id="btn-start">ACT 선택하기 <span class="arrow">${I.play}</span></button>
       <div class="row2">
         <button class="soft-btn upgrade-btn" id="btn-upgrade">${I.train} 영구 강화</button>
-        <button class="soft-btn" id="btn-codex">${I.book} 타워 도감</button>
+        <button class="soft-btn" id="btn-codex">${I.book} 도감</button>
         <button class="soft-btn" id="btn-howto">${I.help} 플레이 방법</button>
       </div>
-      <div class="friends-cap">코코와 친구들</div>
+      <div class="friends-cap">디아블로 II 영웅 5클래스</div>
       <div class="friends">
-        ${TOWER_ORDER.map((id) => `<div class="friend"><img src="${TOWERS[id].icon}" alt="${TOWERS[id].name}"><span>${TOWERS[id].name.split(' ')[1]}</span></div>`).join('')}
+        ${HERO_ORDER.map((id) => `<div class="friend"><div class="friend-thumb"><img src="${HEROES[id].image}" alt="${HEROES[id].name}"></div><span>${HEROES[id].name}</span></div>`).join('')}
       </div>
       <div class="home-note">
-        <b>뽑기, 랜덤 없음</b> | 배치와 타이밍, 타워 상성으로만 승부해요<br>
-        프로토타입 v0.5 | 스테이지 3종 × 웨이브 20, 계정·금전 영구 강화, 사운드
+        <b>뽑기·랜덤 없음</b> | 배치와 타이밍, 피해 속성 상성으로만 승부해요<br>
+        v1.0 | ACT I~V × 웨이브 20, 악마 6종, 계정·금전 영구 강화, 최대 4배속
       </div>
     </div>
   </section>
@@ -113,7 +128,7 @@ app.innerHTML = `
   <section class="screen" id="screen-stages">
     <div class="simple-head">
       <button class="icon-btn" data-back="home">${I.back}</button>
-      <h2>스테이지 선택</h2>
+      <h2>ACT 선택</h2>
     </div>
     <div class="stage-list" id="stage-list"></div>
   </section>
@@ -121,14 +136,14 @@ app.innerHTML = `
   <section class="screen" id="screen-game">
     <div class="topbar">
       <button class="icon-btn" id="btn-back">${I.back}</button>
-      <div class="stage-title"><b id="stage-name">푸른 초원</b><small id="stage-sub">STAGE 1 / S자 길</small></div>
+      <div class="stage-title"><b id="stage-name">자매단 야영지</b><small id="stage-sub">ACT I / 비 내리는 석재 길</small></div>
       <button class="icon-btn" id="btn-mute-game" type="button" aria-label="소리 끄기">${I.soundOn}</button>
       <button class="icon-btn" id="btn-pause">${I.pause}</button>
     </div>
     <div class="statusbar">
       <div class="pill gold"><span>${I.coin}</span><b id="hud-gold">0</b></div>
       <div class="pill heart"><span>${I.heart}</span><b id="hud-lives">20</b></div>
-      <div class="pill wave"><span>${I.flag}</span><b id="hud-wave">0/10</b></div>
+      <div class="pill wave"><span>${I.flag}</span><b id="hud-wave">0/20</b></div>
     </div>
     <div class="field-wrap">
       <canvas id="field" width="390" height="600"></canvas>
@@ -145,12 +160,12 @@ app.innerHTML = `
       <div class="action-row">
         <button class="skill" id="skill-meteor">
           <span class="emoji">${I.meteor}</span>
-          <span class="nm">별똥별</span>
+          <span class="nm">유성우</span>
           <span class="cd" style="--p:0%"></span>
         </button>
         <button class="skill" id="skill-freeze">
           <span class="emoji">${I.ice}</span>
-          <span class="nm">얼음 마법</span>
+          <span class="nm">빙결</span>
           <span class="cd" style="--p:0%"></span>
         </button>
         <div class="spacer"></div>
@@ -160,17 +175,17 @@ app.innerHTML = `
 
       <div class="sheet" id="build-sheet">
         <div class="sheet-head">
-          <b>타워 건설</b><span class="sub">빈 슬롯에 세울 타워를 골라요</span>
+          <b>영웅 소환</b><span class="sub">빈 슬롯에 세울 영웅을 골라요</span>
           <button class="sheet-close" data-close-sheet="build">${I.close}</button>
         </div>
         <div class="build-cards">
-          ${TOWER_ORDER.map(
+          ${HERO_ORDER.map(
             (id) => `
             <button class="build-card" data-build="${id}">
-              <img src="${TOWERS[id].icon}" alt="${TOWERS[id].name}">
-              <span class="bc-name">${TOWERS[id].name.replace(' ', '<br>')}</span>
-              <span class="bc-dmg" data-bc-dmg="${id}">공 ${TOWERS[id].levels[0].dmg}</span>
-              <span class="bc-cost">${I.coin} ${TOWERS[id].cost}</span>
+              <div class="bc-thumb"><img src="${HEROES[id].image}" alt="${HEROES[id].name}"></div>
+              <span class="bc-name">${HEROES[id].name}</span>
+              <span class="bc-dmg" data-bc-dmg="${id}">공 ${HEROES[id].levels[0].dmg}</span>
+              <span class="bc-cost">${I.coin} ${HEROES[id].cost}</span>
             </button>`
           ).join('')}
         </div>
@@ -178,7 +193,7 @@ app.innerHTML = `
 
       <div class="sheet" id="tower-sheet">
         <div class="sheet-head">
-          <b id="ts-name">코코 궁수</b><span class="sub" id="ts-lv">Lv.1</span>
+          <b id="ts-name">아마존</b><span class="sub" id="ts-lv">Lv.1</span>
           <button class="sheet-close" data-close-sheet="tower">${I.close}</button>
         </div>
         <div class="ts-stats">
@@ -189,7 +204,7 @@ app.innerHTML = `
         <div class="ts-evo" id="ts-evo">
           <div class="ts-evo-txt">
             <b id="ts-evo-title">★ 진화 가능</b>
-            <span id="ts-evo-desc">화살 2발 동시 발사</span>
+            <span id="ts-evo-desc">라이트닝 퓨리</span>
           </div>
           <button class="evo-btn" id="ts-evolve">진화 180G</button>
         </div>
@@ -205,7 +220,7 @@ app.innerHTML = `
   <section class="screen" id="screen-codex">
     <div class="simple-head">
       <button class="icon-btn" data-back="home">${I.back}</button>
-      <h2>타워 도감</h2>
+      <h2>도감</h2>
     </div>
     <div class="scroll-body" id="codex-body">
       ${codexHTML()}
@@ -227,14 +242,14 @@ app.innerHTML = `
       <h2>플레이 방법</h2>
     </div>
     <div class="scroll-body">
-      <div class="howto-step"><div class="num">1</div><div><b>빈 슬롯을 탭해 타워를 세워요</b><p>길가의 점선 동그라미가 타워 자리예요. 4종 중 골드에 맞는 타워를 고르세요.</p></div></div>
-      <div class="howto-step"><div class="num">2</div><div><b>길을 따라오는 적을 막아요</b><p>적을 쓰러뜨리면 골드를 얻고, 끝까지 보내면 하트가 줄어요. 하트 0이면 패배!</p></div></div>
-      <div class="howto-step"><div class="num">3</div><div><b>타워를 탭해 강화 · 진화</b><p>최대 3레벨까지 강화되고, 3레벨을 찍으면 <b>진화</b>할 수 있어요. 진화하면 타워마다 고유 능력이 열리고, 그 뒤에도 <b>진화 Lv.1 → Lv.2 → Lv.3(MAX)</b>까지 3단계 더 강화돼요. 판매하면 투자한 골드의 70%를 돌려받아요.</p></div></div>
+      <div class="howto-step"><div class="num">1</div><div><b>빈 슬롯을 탭해 영웅을 소환해요</b><p>길가의 룬 슬롯이 영웅 자리예요. 5클래스 중 골드에 맞는 영웅을 고르세요.</p></div></div>
+      <div class="howto-step"><div class="num">2</div><div><b>길을 따라오는 악마를 막아요</b><p>악마를 쓰러뜨리면 골드를 얻고, 성문까지 보내면 하트가 줄어요. 하트 0이면 패배!</p></div></div>
+      <div class="howto-step"><div class="num">3</div><div><b>영웅을 탭해 강화 · 진화</b><p>최대 3레벨까지 강화되고, 3레벨을 찍으면 <b>진화</b>할 수 있어요. 진화하면 고유 스킬이 열리고(아마존 → 라이트닝 퓨리, 네크로맨서 → 2줄 본 스피어 등), 그 뒤에도 <b>진화 Lv.1 → Lv.2 → Lv.3(MAX)</b>까지 3단계 더 강화돼요. 판매하면 투자한 골드의 70%를 돌려받아요.</p></div></div>
       <div class="howto-step"><div class="num">4</div><div><b>다음 웨이브를 미리 보고 일찍 불러요</b><p>오른쪽 버튼으로 다음 웨이브를 앞당기면, 남은 준비 시간만큼 보너스 골드를 받아요.</p></div></div>
-      <div class="howto-step"><div class="num">5</div><div><b>스킬은 타이밍이 전부</b><p>별똥별은 위치를 지정해 광역 피해, 얼음 마법은 모든 적을 3.5초 얼려요. 쿨타임을 확인하세요.</p></div></div>
-      <div class="howto-step"><div class="num">6</div><div><b>로그인하면 클리어할 때마다 금전이 쌓여요</b><p>홈 화면 위쪽에서 아이디·비밀번호로 가입/로그인해요. 로그인 상태에서 스테이지를 깨면 <b>1단계 +10 · 2단계 +20 · 3단계 +30 금전</b>이 계정에 영구히 쌓이고, 새로고침해도 그대로예요. 로그인하지 않아도 플레이는 됩니다.</p></div></div>
-      <div class="howto-step"><div class="num">7</div><div><b>영구 강화로 타워 공격력을 올려요</b><p>홈의 <b>영구 강화</b>에서 5종 타워를 각각 <b>고정 30 금전</b>으로 강화하면 기본 공격력이 <b>+10%씩 영구히</b> 올라요(1강 110%, 2강 120%…). 강화는 전투 중 건설·강화·진화한 타워에도 그대로 적용돼요.</p></div></div>
-      <div class="tip"><b>운빨 0%</b> — 뽑기, 치명타 확률, 랜덤 드롭이 없어요. 모든 피해량과 적 구성이 고정이라, 배치와 업그레이드 순서, 스킬 타이밍만으로 승부가 갈려요. 배속 버튼은 1x → 2x → 3x로 돌아가요.</div>
+      <div class="howto-step"><div class="num">5</div><div><b>스킬은 타이밍이 전부</b><p><b>유성우</b>는 위치를 지정해 광역 피해, <b>빙결</b>은 모든 악마를 3.5초 얼려요. 쿨타임을 확인하세요.</p></div></div>
+      <div class="howto-step"><div class="num">6</div><div><b>ACT I ~ ACT V, 각 20웨이브</b><p>자매단 야영지(비) → 루트 골레인(모래) → 쿠라스트 밀림(안개) → 혼돈의 성역(용암) → 아리앗 산 성채(눈보라). 10웨이브에 <b>안다리엘</b>, 20웨이브에 <b>디아블로</b>가 나타나요. 클리어하면 <b>+10 / +20 / +30 / +40 / +50 금전</b>이 계정에 쌓여요.</p></div></div>
+      <div class="howto-step"><div class="num">7</div><div><b>영구 강화로 영웅 공격력을 올려요</b><p>홈의 <b>영구 강화</b>에서 5클래스를 각각 <b>고정 30 금전</b>으로 강화하면 기본 공격력이 <b>+10%씩 영구히</b> 올라요(1강 110%, 2강 120%…). 전투 중 소환·강화·진화한 영웅에도 그대로 적용돼요.</p></div></div>
+      <div class="tip"><b>운빨 0%</b> — 뽑기, 치명타 확률, 랜덤 드롭이 없어요. 모든 피해량과 악마 구성이 고정이라, 배치와 업그레이드 순서, 스킬 타이밍만으로 승부가 갈려요. 배속 버튼은 1x → 2x → 3x → 4x로 돌아가요.</div>
     </div>
   </section>
 
@@ -242,7 +257,7 @@ app.innerHTML = `
     <div class="card-modal">
       <div class="stars" id="result-stars"></div>
       <h2 id="result-title">승리!</h2>
-      <p id="result-desc">푸른 초원을 지켜냈어요</p>
+      <p id="result-desc">자매단 야영지를 지켜냈어요</p>
       <div class="result-stats">
         <div><small>남은 하트</small><b id="rs-lives">20</b></div>
         <div><small>처치</small><b id="rs-kills">0</b></div>
@@ -250,9 +265,9 @@ app.innerHTML = `
       </div>
       <div class="result-money" id="result-money"></div>
       <div class="modal-btns">
-        <button class="btn-primary" id="btn-next">다음 스테이지</button>
+        <button class="btn-primary" id="btn-next">다음 ACT</button>
         <button class="btn-ghost" id="btn-retry">다시 도전</button>
-        <button class="btn-ghost" id="btn-to-stages">스테이지 선택</button>
+        <button class="btn-ghost" id="btn-to-stages">ACT 선택</button>
       </div>
     </div>
   </div>
@@ -262,7 +277,7 @@ app.innerHTML = `
       <button class="sheet-close login-close" id="btn-login-close" type="button" aria-label="닫기">${I.close}</button>
       <div class="login-head">
         <h2 id="login-title">로그인</h2>
-        <p>계정을 만들면 클리어할 때마다 금전이 쌓여요</p>
+        <p>계정을 만들면 ACT를 깰 때마다 금전이 쌓여요</p>
       </div>
       <div class="login-tabs">
         <button class="login-tab on" data-mode="login" type="button">로그인</button>
@@ -274,19 +289,19 @@ app.innerHTML = `
         <p class="login-msg" id="login-msg" role="status"></p>
         <button class="btn-primary login-submit" id="login-submit" type="button">로그인</button>
       </div>
-      <div class="login-rewards"><b>클리어 보상</b> 1단계 +10 · 2단계 +20 · 3단계 +30 금전</div>
+      <div class="login-rewards"><b>클리어 보상</b> ACT I +10 · II +20 · III +30 · IV +40 · V +50 금전</div>
     </div>
   </div>
 
   <div class="overlay" id="overlay-pause">
     <div class="card-modal">
       <h2>잠깐 쉬기</h2>
-      <p>게임이 멈췄어요</p>
+      <p>전투가 멈췄어요</p>
       <div class="modal-btns">
         <button class="btn-primary" id="btn-resume">계속하기</button>
         <button class="btn-ghost" id="btn-restart">다시 시작</button>
         <button class="btn-ghost" id="btn-mute-pause" type="button">소리 끄기</button>
-        <button class="btn-ghost" id="btn-quit">스테이지 선택</button>
+        <button class="btn-ghost" id="btn-quit">ACT 선택</button>
       </div>
     </div>
   </div>
@@ -302,7 +317,6 @@ function showScreen(name) {
   screens.forEach((s) => {
     document.getElementById(`screen-${s}`).classList.toggle('active', s === name);
   });
-  // 화면에 맞는 BGM (로비/스테이지 선택 · 전투)
   const inGame = name === 'game';
   const fab = document.getElementById('btn-mute');
   if (fab) fab.classList.toggle('hidden', inGame);
@@ -315,7 +329,6 @@ function showScreen(name) {
 }
 
 // 어떤 화면·비율(폴드 펼친 화면, 브라우저 툴바 포함 높이)에서도 하단이 잘리지 않게 맞춘다.
-// innerWidth/visualViewport/clientHeight 중 가장 작은 값을 써서 "넘치지 않는 쪽"으로만 맞춘다.
 function viewportMetrics() {
   const de = document.documentElement;
   const vv = window.visualViewport;
@@ -331,7 +344,6 @@ function viewportMetrics() {
 
 function fit() {
   const { w: vw, h: vh, ox: offX, oy: offY } = viewportMetrics();
-  // 위아래 4px씩 여유를 남겨 상단 헤더·하단 컨트롤이 1px도 잘리지 않게 한다.
   const s = Math.max(0.2, Math.min(vw / 390, (vh - 8) / 844, 1.35));
   const left = Math.round((offX + vw / 2) * 100) / 100;
   const top = Math.round((offY + vh / 2) * 100) / 100;
@@ -343,15 +355,14 @@ function fit() {
   app.style.transform = `translate(-50%, -50%) scale(${s})`;
 }
 
-// resize 이벤트는 새 크기가 반영되기 전 값으로 올 수 있어 몇 번 더 맞춘다.
+let lastFitKey = null;
+
 function scheduleFit() {
   lastFitKey = null;
   requestAnimationFrame(fit);
   setTimeout(fit, 120);
   setTimeout(fit, 480);
 }
-
-let lastFitKey = null;
 
 fit();
 window.addEventListener('resize', scheduleFit);
@@ -364,24 +375,23 @@ if (window.visualViewport) {
     fit();
   });
 }
-// 모바일 브라우저 툴바가 접힐/펼쳐질 때 한 번 더 맞춘다.
 setTimeout(fit, 60);
 setTimeout(fit, 420);
-// 이벤트를 놓치는 경우(일부 모바일 브라우저·화면 분할)를 대비해 주기적으로도 확인한다.
 setInterval(fit, 250);
 
-// ---------- 스테이지 목록 ----------
+// ---------- ACT 목록 ----------
 const stageList = document.getElementById('stage-list');
 STAGES.forEach((stage, i) => {
   const card = document.createElement('button');
   card.className = 'stage-card';
+  card.dataset.act = String(stage.id);
   card.innerHTML = `
     <canvas class="stage-mini"></canvas>
     <div class="stage-info">
-      <div class="stage-top"><span class="stage-no">STAGE ${stage.id}</span><span class="diff">${I.diff((stage.difficulty.match(/★/g) || []).length)}</span></div>
+      <div class="stage-top"><span class="stage-no">${stage.act}</span><span class="diff">${I.diff((stage.difficulty.match(/★/g) || []).length)}</span></div>
       <h3>${stage.name}</h3>
       <p>${stage.pathName}, ${stage.tagline}</p>
-      <span class="stage-go">도전하기</span>
+      <span class="stage-go">도전하기 · 클리어 +${stage.reward} 금전</span>
     </div>`;
   card.addEventListener('click', () => startStage(i));
   stageList.appendChild(card);
@@ -398,7 +408,6 @@ let dpr = 1;
 let lastTs = 0;
 let rafId = 0;
 let resultShown = false;
-let pauseShown = false;
 let previewWave = -1;
 let lastPreviewKey = '';
 let codexReturnTo = null;
@@ -416,12 +425,11 @@ function startStage(i) {
   setupCanvas();
   bg = createBackground(stage, dpr);
   resultShown = false;
-  pauseShown = false;
   previewWave = -1;
   document.getElementById('overlay-result').classList.remove('open');
   document.getElementById('overlay-pause').classList.remove('open');
   document.getElementById('stage-name').textContent = stage.name;
-  document.getElementById('stage-sub').textContent = `STAGE ${stage.id} / ${stage.pathName}`;
+  document.getElementById('stage-sub').textContent = `${stage.act} / ${stage.pathName}`;
   document.getElementById('build-sheet').classList.remove('open');
   document.getElementById('tower-sheet').classList.remove('open');
   document.getElementById('btn-speed').textContent = '1x';
@@ -431,11 +439,12 @@ function startStage(i) {
 
   game = new Game(stage, {
     onEnd: (result, stats) => setTimeout(() => showResult(result, stats), 650),
-    // 영구 강화(계정)로 올린 타워별 공격력 배율 — 건설·강화·진화 후 공격력에 그대로 곱해진다.
     dmgMul: (type) => account.multiplier(type),
   });
   showScreen('game');
   syncHud(true);
+  syncSheets();
+  syncSkills();
   lastTs = 0;
   if (!rafId) rafId = requestAnimationFrame(loop);
 }
@@ -452,10 +461,6 @@ function loop(ts) {
   syncHud();
   syncSheets();
   syncSkills();
-
-  if (game.finished && !resultShown) {
-    // 결과는 onEnd에서 표시
-  }
 }
 requestAnimationFrame(loop);
 
@@ -465,7 +470,7 @@ const hudLives = document.getElementById('hud-lives');
 const hudWave = document.getElementById('hud-wave');
 const rushBtn = document.getElementById('btn-rush');
 const wavePreview = document.getElementById('wave-preview');
-let hudCache = { gold: -1, lives: -1, wave: '', rush: '', phase: '', hot: null, disabled: null };
+let hudCache = { gold: -1, lives: -1, wave: '', rush: '', hot: null };
 
 function syncHud(force = false) {
   if (!game) return;
@@ -474,7 +479,7 @@ function syncHud(force = false) {
     hudCache.gold = game.gold;
     document.querySelectorAll('.build-card').forEach((c) => {
       const t = c.dataset.build;
-      c.classList.toggle('disabled', game.gold < TOWERS[t].cost);
+      c.classList.toggle('disabled', game.gold < HEROES[t].cost);
     });
   }
   if (force || hudCache.lives !== game.lives) {
@@ -487,7 +492,6 @@ function syncHud(force = false) {
     hudCache.wave = waveText;
   }
 
-  // 다음 웨이브 버튼
   const done = game.waveIndex >= game.waveTotal;
   const bonus = game.rushBonus();
   const spawning = !game.spawnsDone && !done;
@@ -495,7 +499,7 @@ function syncHud(force = false) {
   let sub;
   if (done) {
     main = '마지막 웨이브';
-    sub = '적을 모두 막아요';
+    sub = '악마를 모두 막아요';
   } else if (spawning) {
     main = '웨이브 소환 중';
     sub = '잠시만 기다려요';
@@ -520,7 +524,6 @@ function syncHud(force = false) {
     hudCache.hot = hot;
   }
 
-  // 프리뷰
   const previewIdx = Math.min(game.waveIndex, game.waveTotal - 1);
   const pvKey = `${previewIdx}|${game.waveIndex >= game.waveTotal}`;
   if (force || lastPreviewKey !== pvKey) {
@@ -543,8 +546,8 @@ function buildPreview(idx, finished) {
     const item = document.createElement('div');
     item.className = 'pv-item';
     const cv = document.createElement('canvas');
-    cv.width = 60;
-    cv.height = 60;
+    cv.width = 80;
+    cv.height = 80;
     cv.style.width = '30px';
     cv.style.height = '30px';
     item.appendChild(cv);
@@ -595,7 +598,7 @@ meteorBtn.addEventListener('click', () => {
     return;
   }
   game.startAim('meteor');
-  game.toast('별똥별을 떨어뜨릴 위치를 탭!', '#d9772a');
+  game.toast('유성우를 떨어뜨릴 위치를 탭!', '#e0733a');
   syncSkills();
 });
 
@@ -608,18 +611,16 @@ freezeBtn.addEventListener('click', () => {
 
 speedBtn.addEventListener('click', () => {
   if (!game) return;
-  const order = [1, 2, 3];
-  const i = order.indexOf(game.speed);
-  game.speed = order[(i + 1) % order.length];
+  game.cycleSpeed();
   speedBtn.textContent = `${game.speed}x`;
   speedBtn.classList.toggle('on', game.speed > 1);
-  speedBtn.classList.toggle('max', game.speed === 3);
-  game.toast(`배속 ${game.speed}x`, game.speed === 3 ? '#d9772a' : '#5b7fb5');
+  speedBtn.classList.toggle('max', game.speed === 4);
+  game.toast(`배속 ${game.speed}x`, game.speed === 4 ? '#e0733a' : '#8fb0d8');
 });
 
 document.getElementById('btn-rush').addEventListener('click', () => {
   if (!game || game.finished) return;
-  const bonus = game.callWave();
+  game.callWave();
   syncHud(true);
   syncSkills();
 });
@@ -640,7 +641,6 @@ fieldCanvas.addEventListener('pointerdown', (ev) => {
     game.castMeteor(p.x, p.y);
     return;
   }
-  // 타워 선택
   for (let i = 0; i < game.towers.length; i += 1) {
     if (game.towers[i] && Math.hypot(p.x - game.slots[i].x, p.y - (game.slots[i].y - 6)) < 28) {
       game.selectedTower = i;
@@ -649,7 +649,6 @@ fieldCanvas.addEventListener('pointerdown', (ev) => {
       return;
     }
   }
-  // 빈 슬롯
   for (let i = 0; i < game.slots.length; i += 1) {
     if (!game.towers[i] && Math.hypot(p.x - game.slots[i].x, p.y - game.slots[i].y) < 26) {
       game.selectedSlot = i;
@@ -672,7 +671,7 @@ fieldCanvas.addEventListener('pointermove', (ev) => {
 // ---------- 시트 ----------
 const buildSheet = document.getElementById('build-sheet');
 const towerSheet = document.getElementById('tower-sheet');
-let sheetCache = { buildOpen: null, towerOpen: null, upText: '', lv: '', dps: '', range: '', trait: '', target: '', refund: '', max: null, evo: null };
+let sheetCache = { buildOpen: null, towerOpen: null, upText: '', lv: '', dps: '', range: '', trait: '', target: '', refund: '', max: null, evo: null, name: '' };
 
 function syncSheets() {
   if (!game) return;
@@ -689,7 +688,7 @@ function syncSheets() {
   if (!towerOpen) return;
 
   const tw = game.towers[game.selectedTower];
-  const { def, st, dps, splash, evolved, evoLevel, evoMax, pierce, lines } = game.towerStats(tw);
+  const { def, st, dps, evolved, evoLevel, evoMax, attack, shots, lines } = game.towerStats(tw);
   const preMax = tw.level >= def.levels.length - 1;
   const tierMax = evoMax || 1;
   const tierMaxed = !!evolved && evoLevel >= tierMax;
@@ -711,10 +710,9 @@ function syncSheets() {
     document.getElementById('ts-lv').textContent = lv;
     sheetCache.lv = lv;
   }
-  const name = def.name;
-  if (sheetCache.name !== name) {
-    document.getElementById('ts-name').textContent = name;
-    sheetCache.name = name;
+  if (sheetCache.name !== def.name) {
+    document.getElementById('ts-name').textContent = def.name;
+    sheetCache.name = def.name;
   }
   const dpsTxt = String(Math.round(dps * 10) / 10);
   if (sheetCache.dps !== dpsTxt) {
@@ -726,19 +724,18 @@ function syncSheets() {
     document.getElementById('ts-range').textContent = rangeTxt;
     sheetCache.range = rangeTxt;
   }
-  const trait = pierce
-    ? `관통 ${lines}줄`
-    : st.slow
-      ? `둔화 ${Math.round(st.slow * 100)}%`
-      : splash
-        ? `광역 ${splash}`
-        : '단일';
+  let trait;
+  if (attack === 'bonespear') trait = `관통 ${lines}줄`;
+  else if (attack === 'frozenorb') trait = `둔화 ${Math.round(st.slow * 100)}%`;
+  else if (attack === 'whirlwind') trait = '360° 광역';
+  else if (attack === 'hammer') trait = `망치 ${st.hammers || 1}개`;
+  else if (attack === 'lightningfury') trait = `연쇄 ${st.chains || 3}갈래`;
+  else trait = `${shots}발 부채꼴`;
   if (sheetCache.trait !== trait) {
     document.getElementById('ts-trait').textContent = trait;
-    document.getElementById('ts-trait').style.fontSize = pierce ? '11px' : '12px';
+    document.getElementById('ts-trait').style.fontSize = attack === 'lightningfury' || attack === 'bonespear' ? '11px' : '12px';
     sheetCache.trait = trait;
   }
-  // 진화 (3강 이후) → 진화 Lv.1 → Lv.2 → Lv.3(MAX)
   const evoOpen = preMax || evolved;
   const nextCost = evolved ? game.tierUpCost(tw) : def.evolve.cost;
   const evoKey = `${tw.type}|${evoOpen}|${evolved}|${evoLevel}|${tierMaxed}|${game.gold >= nextCost}`;
@@ -751,9 +748,9 @@ function syncSheets() {
       : '★ 진화 가능!';
     document.getElementById('ts-evo-desc').textContent = evolved
       ? tierMaxed
-        ? `${def.evolve.effect} · 더 강화할 수 없어요`
-        : `${def.evolve.effect} · 다음 ${nextCost}G`
-      : `${def.evolve.effect} · ${nextCost}G`;
+        ? `${def.evolve.skill} · 더 강화할 수 없어요`
+        : `${def.evolve.skill} · 다음 ${nextCost}G`
+      : `${def.evolve.skill} · ${def.evolve.effect} · ${nextCost}G`;
     const evoBtn = document.getElementById('ts-evolve');
     evoBtn.textContent = tierMaxed ? 'MAX' : evolved ? `진화강화 ${nextCost}G` : `진화 ${nextCost}G`;
     evoBtn.disabled = !!tierMaxed;
@@ -807,7 +804,6 @@ document.getElementById('ts-evolve').addEventListener('click', () => {
   if (!game || game.selectedTower < 0) return;
   const tw = game.towers[game.selectedTower];
   if (!tw) return;
-  // 진화 전에는 진화, 진화 후에는 진화 단계 강화(Lv.1→2→3 MAX)
   if (tw.evolved) game.upgradeTower(game.selectedTower);
   else game.evolveTower(game.selectedTower);
   sheetCache.evo = null;
@@ -857,7 +853,7 @@ function renderAccountBar() {
   if (!accountBar) return;
   accountBar.classList.toggle('logged', st.loggedIn);
   if (st.loggedIn) {
-    const totalUp = TOWER_ORDER.reduce((n, id) => n + (st.upgrades[id] || 0), 0);
+    const totalUp = HERO_ORDER.reduce((n, id) => n + (st.upgrades[id] || 0), 0);
     accountBar.innerHTML = `
       <div class="ab-avatar">${I.user}</div>
       <div class="ab-txt">
@@ -871,8 +867,8 @@ function renderAccountBar() {
       <button class="ab-login-btn" id="btn-login-open" type="button">
         <div class="ab-avatar">${I.user}</div>
         <div class="ab-txt">
-          <b>로그인하면 클리어 시 금전이 쌓여요</b>
-          <small>1단계 +10 · 2단계 +20 · 3단계 +30 금전</small>
+          <b>로그인하면 ACT 클리어 시 금전이 쌓여요</b>
+          <small>ACT I +10 · II +20 · III +30 · IV +40 · V +50 금전</small>
         </div>
         <span class="ab-go">로그인</span>
       </button>`;
@@ -882,7 +878,7 @@ function renderAccountBar() {
 function renderBuildCards() {
   document.querySelectorAll('[data-bc-dmg]').forEach((el) => {
     const id = el.dataset.bcDmg;
-    const def = TOWERS[id];
+    const def = HEROES[id];
     if (!def) return;
     const mul = account.multiplier(id);
     el.textContent = `공 ${fmtNum(def.levels[0].dmg * mul)}`;
@@ -906,13 +902,13 @@ function renderUpgrade() {
       <div class="up-guest">
         <div class="up-guest-ico">${I.coin}</div>
         <b>로그인하면 영구 강화를 할 수 있어요</b>
-        <p>스테이지를 깨서 모은 금전으로 타워 공격력을 영구히 올릴 수 있어요.</p>
+        <p>ACT를 깨서 모은 금전으로 영웅 공격력을 영구히 올릴 수 있어요.</p>
         <button class="btn-primary up-login" data-up-login type="button">로그인 / 회원가입</button>
       </div>`;
     return;
   }
-  const rows = TOWER_ORDER.map((id) => {
-    const def = TOWERS[id];
+  const rows = HERO_ORDER.map((id) => {
+    const def = HEROES[id];
     const lv = st.upgrades[id] || 0;
     const mul = account.multiplier(id);
     const base = def.levels[0].dmg;
@@ -921,7 +917,7 @@ function renderUpgrade() {
     const poor = st.gold < UPGRADE_COST;
     return `
       <div class="up-row">
-        <img src="${def.icon}" alt="${def.name}">
+        <div class="up-thumb"><img src="${def.image}" alt="${def.name}"></div>
         <div class="up-info">
           <h4>${def.name}<span class="up-lv">${lv}강 · ${pctText(mul)}</span></h4>
           <p>기본 공격력 <b>${fmtNum(base)}</b> → <b class="up-now">${fmtNum(now)}</b></p>
@@ -933,11 +929,11 @@ function renderUpgrade() {
       </div>`;
   }).join('');
   const foot = st.gold < UPGRADE_COST
-    ? `보유 ${st.gold} 금전 — ${UPGRADE_COST - st.gold} 금전 부족해요. 스테이지를 클리어해 모아 보세요.`
-    : `보유 ${st.gold} 금전 · 스테이지를 클리어하면 금전을 더 모을 수 있어요.`;
+    ? `보유 ${st.gold} 금전 — ${UPGRADE_COST - st.gold} 금전 부족해요. ACT를 클리어해 모아 보세요.`
+    : `보유 ${st.gold} 금전 · ACT를 클리어하면 금전을 더 모을 수 있어요.`;
   upgradeBody.innerHTML = `
     <div class="up-tip">
-      <b>영구 강화 훈련소</b> — 타워 하나를 <b>${UPGRADE_COST} 금전</b>으로 강화하면 기본 공격력이 <b>+${Math.round(UPGRADE_STEP * 100)}%</b>씩 영구히 올라요(전투 중 건설·강화·진화한 타워 모두 적용).
+      <b>영구 강화 훈련소</b> — 영웅 하나를 <b>${UPGRADE_COST} 금전</b>으로 강화하면 기본 공격력이 <b>+${Math.round(UPGRADE_STEP * 100)}%</b>씩 영구히 올라요(전투 중 소환·강화·진화한 영웅 모두 적용).
     </div>
     ${upNotice ? `<div class="up-notice">${esc(upNotice)}</div>` : ''}
     ${rows}
@@ -1025,7 +1021,7 @@ if (upgradeBody) {
       renderUpgrade();
       return;
     }
-    upNotice = `${TOWERS[id].name} 영구 강화 ${res.level}강 · 공격력 ${pctText(account.multiplier(id))}`;
+    upNotice = `${HEROES[id].name} 영구 강화 ${res.level}강 · 공격력 ${pctText(account.multiplier(id))}`;
     sfx('upgrade');
     toastNotice(upNotice);
     renderUpgrade();
@@ -1070,8 +1066,8 @@ function showResult(result, stats) {
   const win = result === 'victory';
   document.getElementById('result-title').textContent = win ? '승리!' : '패배...';
   document.getElementById('result-desc').textContent = win
-    ? `${stage.name}을 지켜냈어요!`
-    : `하트가 모두 사라졌어요. 다시 도전해 볼까요?`;
+    ? `${stage.act} ${stage.name}${josa(stage.name)} 지켜냈어요!`
+    : '하트가 모두 사라졌어요. 다시 도전해 볼까요?';
   const starsEl = document.getElementById('result-stars');
   const stars = win ? stats.stars : 0;
   starsEl.innerHTML = [0, 1, 2].map((i) => I.star(i < stars)).join('');
@@ -1124,13 +1120,11 @@ const pauseOverlay = document.getElementById('overlay-pause');
 function openPause() {
   if (!game || game.finished) return;
   game.paused = true;
-  pauseShown = true;
   duckMusic(true);
   pauseOverlay.classList.add('open');
 }
 function closePause() {
   if (game) game.paused = false;
-  pauseShown = false;
   duckMusic(false);
   pauseOverlay.classList.remove('open');
 }
@@ -1156,10 +1150,7 @@ document.getElementById('btn-upgrade').addEventListener('click', () => {
   showScreen('upgrade');
 });
 document.getElementById('btn-codex-game').addEventListener('click', () => {
-  if (game && !game.finished) {
-    game.paused = true;
-    game.resumeAfterCodex = true;
-  }
+  if (game && !game.finished) game.paused = true;
   duckMusic(true);
   showScreen('codex');
   codexReturnTo = 'game';
@@ -1197,7 +1188,6 @@ function updateMuteUI() {
 function handleMuteClick() {
   const wasMuted = isMuted();
   const nowMuted = toggleMuted();
-  // 소리를 켤 때는 짧은 확인음으로 바로 들리게 한다.
   if (wasMuted && !nowMuted) setTimeout(() => sfx('click'), 70);
 }
 
@@ -1208,7 +1198,6 @@ function handleMuteClick() {
 onMuteChange(updateMuteUI);
 updateMuteUI();
 
-// 특수 효과음이 따로 있는 버튼을 뺀 나머지 버튼은 가벼운 클릭음을 낸다.
 document.addEventListener('click', (ev) => {
   const btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
   if (!btn) return;
@@ -1217,7 +1206,7 @@ document.addEventListener('click', (ev) => {
   sfx('click');
 });
 
-// 테스트/디버그용 훅 (로컬 프로토타입)
+// 테스트/디버그용 훅
 window.__sdtd = {
   get game() {
     return game;
@@ -1228,6 +1217,10 @@ window.__sdtd = {
   get stages() {
     return STAGES;
   },
+  heroes: HEROES,
+  enemies: ENEMIES,
+  skills: SKILLS,
+  Game,
   startStage,
   showScreen,
   syncAll() {
