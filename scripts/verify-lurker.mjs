@@ -180,6 +180,13 @@ check('진화 단계마다 DPS 상승', engine.dpsEvo1 < engine.dpsEvo2 && engin
 check('진화 Lv.3(MAX) 이후 더 강화 불가', engine.canTierUpAfterMax === false && engine.upAfterMax === false);
 check('판매 환급액에 진화·3단계 투자 반영', engine.sellWouldReturn, JSON.stringify({ invested: engine.invested, refund: engine.refund }));
 
+const sfxPlays = await page.evaluate(() => window.__sdtd.audio().plays);
+check(
+  '가시 발사음·관통 타격음 발생',
+  (sfxPlays['fire:spike'] || 0) + (sfxPlays['hit:spike'] || 0) > 0 && (sfxPlays['hit:spike'] || 0) > 0,
+  JSON.stringify(Object.fromEntries(Object.entries(sfxPlays).filter(([k]) => k.includes('spike'))))
+);
+
 // ---------- 4) 타워 시트 표기 ----------
 await page.evaluate(() => {
   const g = window.__sdtd.game;
