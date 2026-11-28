@@ -71,7 +71,7 @@ const home = await page.evaluate(() => ({
 }));
 check('홈 친구 5명', home.friends.length === 5, JSON.stringify(home.friends));
 check('홈에 가시 두더지 추가', home.friends.some((n) => n.includes('두더지')), JSON.stringify(home.friends));
-check('버전 v0.4 표기', home.version.includes('v0.4'), home.version);
+check('버전 v0.5 표기', home.version.includes('v0.5'), home.version);
 
 // ---------- 2) 전투 진입 + 건설 시트 5장 ----------
 await page.click('#btn-start');
@@ -295,7 +295,7 @@ const codex = await page.evaluate(() => {
     img: img ? { src: img.getAttribute('src'), w: img.naturalWidth } : null,
   };
 });
-check('도감 타워 5종 · 행 10개', codex.rows === 10 && codex.title.includes('5종'), JSON.stringify({ rows: codex.rows, title: codex.title }));
+check('도감 타워 5종 · 행 11개', codex.rows === 11 && codex.title.includes('5종'), JSON.stringify({ rows: codex.rows, title: codex.title }));
 check('도감에 가시 두더지 카드', codex.lurkerText.includes('가시 두더지') && codex.lurkerText.includes('일자 관통'), codex.lurkerText.slice(0, 80));
 check('도감 진화 설명 1줄 → 2줄', codex.lurkerText.includes('1줄 → 2줄'), codex.lurkerText.slice(-90));
 check('가시 두더지 아이콘 로딩(256px)', codex.img && codex.img.w === 256, JSON.stringify(codex.img));

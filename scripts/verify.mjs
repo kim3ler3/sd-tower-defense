@@ -284,13 +284,22 @@ s = await gs();
 check('얼음 마법 쿨타임 시작', s.cdF >= 32, `freeze cd ${s.cdF}`);
 await shot('14-freeze');
 
-// ---- 승리까지: 골드 지급 후 전 슬롯 타워 건설, 웨이브 자동 진행 ----
+// ---- 승리까지: 골드 지급 후 전 슬롯 타워 건설·최대 강화, 웨이브 자동 진행 ----
 await page.evaluate(() => {
   const g = window.__sdtd.game;
-  g.gold += 6000;
+  g.gold += 40000;
   g.towers.forEach((t, i) => {
-    if (!t) g.buildTower(i, ['archer', 'bomber', 'frost', 'sniper'][i % 4]);
+    if (!t) g.buildTower(i, ['archer', 'bomber', 'frost', 'sniper', 'lurker'][i % 5]);
   });
+  // v0.5 20웨이브를 버티려면 최대 강화·진화가 필요하다.
+  for (let i = 0; i < g.towers.length; i += 1) {
+    if (!g.towers[i]) continue;
+    g.upgradeTower(i);
+    g.upgradeTower(i);
+    g.evolveTower(i);
+    g.upgradeTower(i);
+    g.upgradeTower(i);
+  }
 });
 await step(1);
 await shot('15-full-towers');
@@ -524,13 +533,13 @@ await page.evaluate(() => window.__sdtd.showScreen('codex'));
 await sleep(400);
 await shot('23-codex');
 const dexRows = await page.evaluate(() => document.querySelectorAll('.dex-row').length);
-check('도감 10종 표시(타워 5 + 적 5)', dexRows === 10, String(dexRows));
+check('도감 11종 표시(타워 5 + 적 6)', dexRows === 11, String(dexRows));
 
 await page.evaluate(() => window.__sdtd.showScreen('howto'));
 await sleep(300);
 await shot('24-howto');
 const steps = await page.evaluate(() => document.querySelectorAll('.howto-step').length);
-check('플레이 방법 5단계', steps === 5, String(steps));
+check('플레이 방법 7단계', steps === 7, String(steps));
 
 // 일시정지 오버레이
 await page.evaluate(() => window.__sdtd.startStage(0));

@@ -1079,12 +1079,23 @@ function drawEnemy(ctx, e, t) {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-  } else if (e.type === 'boss') {
+  } else if (e.type === 'boss' || e.type === 'finalboss') {
+    const isFinal = e.type === 'finalboss';
     const sq = 1 + Math.sin(t * 4 + e.phase) * 0.05;
     ctx.save();
     ctx.scale(1 / sq, sq);
+    if (isFinal) {
+      // 최종 보스: 별가루 오라
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = 'rgba(213,190,255,0.9)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r + 7 + Math.sin(t * 3 + e.phase) * 2, 0, TAU);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     const g = ctx.createRadialGradient(-e.r * 0.3, -e.r * 0.4, 4, 0, 0, e.r * 1.2);
-    g.addColorStop(0, '#b9e9ff');
+    g.addColorStop(0, isFinal ? '#f0e5ff' : '#b9e9ff');
     g.addColorStop(1, d.color);
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -1100,7 +1111,7 @@ function drawEnemy(ctx, e, t) {
     ctx.beginPath();
     ctx.ellipse(-e.r * 0.35, -e.r * 0.55, e.r * 0.25, e.r * 0.16, -0.5, 0, TAU);
     ctx.fill();
-    cuteFace(ctx, 0, 0, e.r / 20, { eye: '#2f5f80' });
+    cuteFace(ctx, 0, 0, e.r / 20, { eye: isFinal ? '#3b2a68' : '#2f5f80' });
     // 왕관
     ctx.fillStyle = '#ffd35e';
     ctx.beginPath();

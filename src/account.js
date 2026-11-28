@@ -1,0 +1,316 @@
+// 계정·영구 금전(외부 골드)·영구 강화. 계정별로 localStorage에 영구 저장한다.
+// 비밀번호는 SHA-256 해시로만 저장하고 원문은 어디에도 남기지 않는다.
+import { TOWER_ORDER } from './data.js';
+
+const ACCOUNTS_KEY = 'sdtd_v05_accounts';
+const SESSION_KEY = 'sdtd_v05_session';
+
+export const UPGRADE_COST = 30;
+export const UPGRADE_STEP = 0.1;
+export const CLEAR_REWARD = { 1: 10, 2: 20, 3: 30 };
+
+// ---------- SHA-256 (FIPS 180-4), 외부 라이브러리 없이 순수 JS ----------
+const K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+
+export function sha256Hex(text) {
+  const bytes = new TextEncoder().encode(String(text));
+  const len = bytes.length;
+  const blocks = Math.ceil((len + 9) / 64);
+  const buf = new Uint8Array(blocks * 64);
+  buf.set(bytes);
+  buf[len] = 0x80;
+  const bits = len * 8;
+  const hi = Math.floor(bits / 0x100000000);
+  const lo = bits >>> 0;
+  const end = blocks * 64;
+  buf[end - 8] = (hi >>> 24) & 0xff;
+  buf[end - 7] = (hi >>> 16) & 0xff;
+  buf[end - 6] = (hi >>> 8) & 0xff;
+  buf[end - 5] = hi & 0xff;
+  buf[end - 4] = (lo >>> 24) & 0xff;
+  buf[end - 3] = (lo >>> 16) & 0xff;
+  buf[end - 2] = (lo >>> 8) & 0xff;
+  buf[end - 1] = lo & 0xff;
+
+  let H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const w = new Uint32Array(64);
+  for (let b = 0; b < blocks; b += 1) {
+    const off = b * 64;
+    for (let i = 0; i < 16; i += 1) {
+      w[i] = (buf[off + i * 4] << 24) | (buf[off + i * 4 + 1] << 16) | (buf[off + i * 4 + 2] << 8) | buf[off + i * 4 + 3];
+    }
+    for (let i = 16; i < 64; i += 1) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let a = H[0];
+    let bb = H[1];
+    let c = H[2];
+    let d = H[3];
+    let e = H[4];
+    let f = H[5];
+    let g = H[6];
+    let h = H[7];
+    for (let i = 0; i < 64; i += 1) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & bb) ^ (a & c) ^ (bb & c);
+      const t2 = (S0 + maj) >>> 0;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + t1) >>> 0;
+      d = c;
+      c = bb;
+      bb = a;
+      a = (t1 + t2) >>> 0;
+    }
+    H = [
+      (H[0] + a) >>> 0,
+      (H[1] + bb) >>> 0,
+      (H[2] + c) >>> 0,
+      (H[3] + d) >>> 0,
+      (H[4] + e) >>> 0,
+      (H[5] + f) >>> 0,
+      (H[6] + g) >>> 0,
+      (H[7] + h) >>> 0,
+    ];
+  }
+  return H.map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+
+// ---------- 저장소 ----------
+const emptyUpgrades = () => Object.fromEntries(TOWER_ORDER.map((t) => [t, 0]));
+
+function readJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const v = JSON.parse(raw);
+    return v && typeof v === 'object' ? v : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function writeJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+let accountsCache = null;
+function loadAccounts() {
+  if (accountsCache) return accountsCache;
+  const raw = readJSON(ACCOUNTS_KEY, {});
+  accountsCache = {};
+  for (const [id, acc] of Object.entries(raw)) {
+    if (!acc || typeof acc !== 'object') continue;
+    accountsCache[id] = normalize({ ...acc, id });
+  }
+  return accountsCache;
+}
+
+function normalize(acc) {
+  const up = { ...emptyUpgrades(), ...(acc.upgrades && typeof acc.upgrades === 'object' ? acc.upgrades : {}) };
+  for (const t of TOWER_ORDER) {
+    const n = Number(up[t]);
+    up[t] = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+  const gold = Number(acc.gold);
+  return {
+    id: String(acc.id),
+    hash: String(acc.hash || ''),
+    gold: Number.isFinite(gold) && gold > 0 ? Math.floor(gold) : 0,
+    upgrades: up,
+    clears: Number(acc.clears) || 0,
+    createdAt: Number(acc.createdAt) || Date.now(),
+  };
+}
+
+// ---------- 상태 ----------
+const listeners = new Set();
+let currentId = null;
+
+function emit() {
+  for (const fn of listeners) {
+    try {
+      fn(state());
+    } catch (e) {
+      /* 화면 갱신 실패가 게임을 멈추지 않게 한다 */
+    }
+  }
+}
+
+export function state() {
+  const acc = currentId ? loadAccounts()[currentId] : null;
+  return {
+    loggedIn: !!acc,
+    id: acc ? acc.id : null,
+    gold: acc ? acc.gold : 0,
+    clears: acc ? acc.clears : 0,
+    upgrades: acc ? { ...acc.upgrades } : emptyUpgrades(),
+  };
+}
+
+export function subscribe(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export const ID_RULE = /^[A-Za-z0-9가-힣_]{2,12}$/;
+
+function validate(id, pw) {
+  const uid = String(id || '').trim();
+  if (!ID_RULE.test(uid)) return { ok: false, msg: '아이디는 한글·영문·숫자 2~12자로 입력해 주세요.' };
+  if (String(pw || '').length < 4) return { ok: false, msg: '비밀번호는 4자 이상이어야 해요.' };
+  return { ok: true, id: uid, pw: String(pw) };
+}
+
+function persist() {
+  return writeJSON(ACCOUNTS_KEY, loadAccounts());
+}
+
+function setSession(id) {
+  currentId = id;
+  if (id) writeJSON(SESSION_KEY, { id });
+  else {
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch (e) {
+      /* 저장소를 못 쓰는 환경이면 세션만 끊는다 */
+    }
+  }
+  emit();
+}
+
+export function init() {
+  const sess = readJSON(SESSION_KEY, null);
+  const accounts = loadAccounts();
+  if (sess && sess.id && accounts[sess.id]) currentId = sess.id;
+  else currentId = null;
+  return state();
+}
+
+export function signUp(id, pw) {
+  const v = validate(id, pw);
+  if (!v.ok) return { ok: false, msg: v.msg };
+  const accounts = loadAccounts();
+  if (accounts[v.id]) return { ok: false, msg: '이미 있는 아이디예요. 로그인해 주세요.' };
+  accounts[v.id] = normalize({ id: v.id, hash: sha256Hex(`sdtd$${v.pw}`), gold: 0, upgrades: emptyUpgrades(), clears: 0, createdAt: Date.now() });
+  if (!persist()) return { ok: false, msg: '이 브라우저에는 저장할 수 없어요. 저장 공간을 확인해 주세요.' };
+  setSession(v.id);
+  return { ok: true, id: v.id, msg: `${v.id} 계정을 만들었어요!` };
+}
+
+export function signIn(id, pw) {
+  const v = validate(id, pw);
+  if (!v.ok) return { ok: false, msg: v.msg };
+  const accounts = loadAccounts();
+  const acc = accounts[v.id];
+  if (!acc) return { ok: false, msg: '없는 아이디예요. 회원가입부터 해 주세요.' };
+  if (acc.hash !== sha256Hex(`sdtd$${v.pw}`)) return { ok: false, msg: '비밀번호가 맞지 않아요.' };
+  setSession(v.id);
+  return { ok: true, id: v.id, msg: `${v.id}님, 어서 오세요!` };
+}
+
+export function signOut() {
+  setSession(null);
+  return { ok: true };
+}
+
+export function isLoggedIn() {
+  return !!currentId && !!loadAccounts()[currentId];
+}
+
+export function gold() {
+  const acc = isLoggedIn() ? loadAccounts()[currentId] : null;
+  return acc ? acc.gold : 0;
+}
+
+export function upgradeLevel(type) {
+  if (!isLoggedIn()) return 0;
+  return loadAccounts()[currentId].upgrades[type] || 0;
+}
+
+/** 타워 공격력 영구 배율: 1 + 0.1 × 강화 단계 (0강 100%, 1강 110%, …) */
+export function multiplier(type) {
+  return 1 + UPGRADE_STEP * upgradeLevel(type);
+}
+
+export function addGold(amount) {
+  const n = Math.floor(Number(amount) || 0);
+  if (!isLoggedIn() || n === 0) return { ok: false, gold: gold() };
+  const acc = loadAccounts()[currentId];
+  acc.gold = Math.max(0, acc.gold + n);
+  persist();
+  emit();
+  return { ok: true, gold: acc.gold, added: n };
+}
+
+export function countClear() {
+  if (!isLoggedIn()) return 0;
+  const acc = loadAccounts()[currentId];
+  acc.clears += 1;
+  persist();
+  return acc.clears;
+}
+
+export function buyUpgrade(type) {
+  if (!isLoggedIn()) return { ok: false, reason: 'login', msg: '로그인하면 영구 강화를 할 수 있어요.' };
+  if (!TOWER_ORDER.includes(type)) return { ok: false, reason: 'type', msg: '없는 타워예요.' };
+  const acc = loadAccounts()[currentId];
+  if (acc.gold < UPGRADE_COST) return { ok: false, reason: 'gold', msg: `금전이 ${UPGRADE_COST - acc.gold} 부족해요.` };
+  acc.gold -= UPGRADE_COST;
+  acc.upgrades[type] += 1;
+  if (!persist()) return { ok: false, reason: 'storage', msg: '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.' };
+  emit();
+  return { ok: true, gold: acc.gold, level: acc.upgrades[type], msg: `공격력 +10% 영구 강화!` };
+}
+
+/** 테스트/디버그용: 계정 초기화 */
+export function resetAll() {
+  accountsCache = {};
+  currentId = null;
+  try {
+    localStorage.removeItem(ACCOUNTS_KEY);
+    localStorage.removeItem(SESSION_KEY);
+  } catch (e) {
+    /* noop */
+  }
+  emit();
+}
+
+export const account = {
+  init,
+  signUp,
+  signIn,
+  signOut,
+  isLoggedIn,
+  gold,
+  state,
+  subscribe,
+  addGold,
+  countClear,
+  buyUpgrade,
+  upgradeLevel,
+  multiplier,
+  resetAll,
+};

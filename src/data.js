@@ -169,7 +169,7 @@ export const TOWERS = {
   },
 };
 
-export const ENEMY_ORDER = ['slime', 'bat', 'golem', 'fairy', 'boss'];
+export const ENEMY_ORDER = ['slime', 'bat', 'golem', 'fairy', 'boss', 'finalboss'];
 
 export const ENEMIES = {
   slime: {
@@ -236,7 +236,21 @@ export const ENEMIES = {
     lives: 5,
     color: '#7fc8f8',
     dark: '#3f93c9',
-    note: '보스',
+    note: '중간 보스',
+  },
+  finalboss: {
+    name: '별을 삼킨 대왕',
+    icon: `${import.meta.env.BASE_URL}assets/icon-e-boss.png`,
+    hp: 3400,
+    speed: 27,
+    gold: 400,
+    r: 32,
+    armor: 0.3,
+    lives: 10,
+    color: '#b49cf0',
+    dark: '#6a4dc0',
+    note: '최종 보스 (20웨이브)',
+    crown: true,
   },
 };
 
@@ -497,6 +511,208 @@ export const STAGES = [
     ],
   },
 ];
+
+// ---------------- v0.5: 전 스테이지 20웨이브 ----------------
+export const WAVE_TOTAL = 20;
+
+// 11웨이브부터 체력·이동속도를 웨이브에 맞춰 함께 올린다(1~10은 기존 그대로).
+export const waveHpMul = (waveNo) => (waveNo <= 10 ? 1 : 1 + 0.11 * (waveNo - 10));
+export const waveSpeedMul = (waveNo) => (waveNo <= 10 ? 1 : 1 + 0.012 * (waveNo - 10));
+
+// 10웨이브 중간 보스
+const MID_BOSS = {
+  1: [
+    { t: 'boss', n: 1, gap: 0 },
+    { t: 'slime', n: 10, gap: 0.6, at: 2 },
+    { t: 'golem', n: 2, gap: 2, at: 6 },
+  ],
+  2: [
+    { t: 'boss', n: 1, gap: 0, at: 1 },
+    { t: 'bat', n: 12, gap: 0.4, at: 3 },
+    { t: 'golem', n: 3, gap: 2, at: 7 },
+    { t: 'fairy', n: 2, gap: 1.5, at: 10 },
+  ],
+  3: [
+    { t: 'boss', n: 1, gap: 0 },
+    { t: 'bat', n: 14, gap: 0.35, at: 3 },
+    { t: 'golem', n: 4, gap: 2, at: 6 },
+    { t: 'fairy', n: 2, gap: 1.5, at: 9 },
+  ],
+};
+
+// 11~19웨이브: 수·조합·압박을 단계적으로 올린다.
+const LATE_WAVES = {
+  1: [
+    [
+      { t: 'slime', n: 12, gap: 0.55 },
+      { t: 'bat', n: 10, gap: 0.4, at: 3 },
+      { t: 'golem', n: 2, gap: 2.2, at: 6 },
+    ],
+    [
+      { t: 'golem', n: 5, gap: 1.9 },
+      { t: 'fairy', n: 2, gap: 1.6, at: 2 },
+      { t: 'bat', n: 12, gap: 0.38, at: 4 },
+    ],
+    [
+      { t: 'bat', n: 18, gap: 0.32 },
+      { t: 'slime', n: 14, gap: 0.5, at: 2 },
+      { t: 'golem', n: 3, gap: 2.1, at: 6 },
+    ],
+    [
+      { t: 'golem', n: 6, gap: 1.8 },
+      { t: 'fairy', n: 3, gap: 1.5, at: 2 },
+      { t: 'bat', n: 14, gap: 0.36, at: 5 },
+    ],
+    [
+      { t: 'slime', n: 18, gap: 0.45 },
+      { t: 'golem', n: 5, gap: 1.9, at: 3 },
+      { t: 'fairy', n: 2, gap: 1.5, at: 8 },
+    ],
+    [
+      { t: 'bat', n: 20, gap: 0.3 },
+      { t: 'golem', n: 7, gap: 1.7, at: 2 },
+      { t: 'fairy', n: 3, gap: 1.5, at: 6 },
+    ],
+    [
+      { t: 'golem', n: 8, gap: 1.6 },
+      { t: 'bat', n: 18, gap: 0.32, at: 3 },
+      { t: 'fairy', n: 3, gap: 1.4, at: 7 },
+    ],
+    [
+      { t: 'golem', n: 9, gap: 1.5 },
+      { t: 'fairy', n: 4, gap: 1.3, at: 2 },
+      { t: 'bat', n: 22, gap: 0.28, at: 5 },
+    ],
+    [
+      { t: 'golem', n: 10, gap: 1.4 },
+      { t: 'bat', n: 24, gap: 0.26, at: 2 },
+      { t: 'fairy', n: 4, gap: 1.2, at: 6 },
+      { t: 'slime', n: 16, gap: 0.4, at: 9 },
+    ],
+  ],
+  2: [
+    [
+      { t: 'slime', n: 14, gap: 0.6 },
+      { t: 'bat', n: 12, gap: 0.4, at: 2 },
+      { t: 'golem', n: 2, gap: 2, at: 5 },
+    ],
+    [
+      { t: 'golem', n: 6, gap: 1.8 },
+      { t: 'fairy', n: 2, gap: 1.5, at: 2 },
+      { t: 'bat', n: 14, gap: 0.36, at: 4 },
+    ],
+    [
+      { t: 'bat', n: 20, gap: 0.3 },
+      { t: 'golem', n: 4, gap: 2, at: 3 },
+      { t: 'slime', n: 12, gap: 0.5, at: 6 },
+    ],
+    [
+      { t: 'golem', n: 7, gap: 1.7 },
+      { t: 'fairy', n: 3, gap: 1.5, at: 2 },
+      { t: 'bat', n: 16, gap: 0.34, at: 5 },
+    ],
+    [
+      { t: 'slime', n: 20, gap: 0.42 },
+      { t: 'golem', n: 6, gap: 1.8, at: 3 },
+      { t: 'fairy', n: 2, gap: 1.5, at: 8 },
+    ],
+    [
+      { t: 'bat', n: 22, gap: 0.28 },
+      { t: 'golem', n: 8, gap: 1.6, at: 2 },
+      { t: 'fairy', n: 3, gap: 1.4, at: 6 },
+    ],
+    [
+      { t: 'golem', n: 9, gap: 1.5 },
+      { t: 'bat', n: 20, gap: 0.3, at: 3 },
+      { t: 'fairy', n: 3, gap: 1.4, at: 7 },
+    ],
+    [
+      { t: 'golem', n: 10, gap: 1.45 },
+      { t: 'fairy', n: 4, gap: 1.3, at: 2 },
+      { t: 'bat', n: 24, gap: 0.26, at: 5 },
+    ],
+    [
+      { t: 'golem', n: 11, gap: 1.35 },
+      { t: 'bat', n: 26, gap: 0.24, at: 2 },
+      { t: 'fairy', n: 4, gap: 1.2, at: 6 },
+      { t: 'slime', n: 18, gap: 0.38, at: 9 },
+    ],
+  ],
+  3: [
+    [
+      { t: 'golem', n: 6, gap: 1.7 },
+      { t: 'slime', n: 14, gap: 0.5 },
+      { t: 'bat', n: 12, gap: 0.4, at: 3 },
+    ],
+    [
+      { t: 'fairy', n: 3, gap: 1.5 },
+      { t: 'golem', n: 7, gap: 1.6, at: 1 },
+      { t: 'bat', n: 16, gap: 0.34, at: 4 },
+    ],
+    [
+      { t: 'bat', n: 22, gap: 0.28 },
+      { t: 'golem', n: 5, gap: 1.9, at: 2 },
+      { t: 'fairy', n: 3, gap: 1.4, at: 6 },
+    ],
+    [
+      { t: 'golem', n: 8, gap: 1.55 },
+      { t: 'bat', n: 18, gap: 0.3, at: 3 },
+      { t: 'fairy', n: 3, gap: 1.4, at: 7 },
+    ],
+    [
+      { t: 'slime', n: 20, gap: 0.4 },
+      { t: 'golem', n: 7, gap: 1.7, at: 2 },
+      { t: 'fairy', n: 3, gap: 1.4, at: 8 },
+    ],
+    [
+      { t: 'golem', n: 9, gap: 1.5 },
+      { t: 'bat', n: 22, gap: 0.27, at: 2 },
+      { t: 'fairy', n: 4, gap: 1.3, at: 6 },
+    ],
+    [
+      { t: 'golem', n: 10, gap: 1.45 },
+      { t: 'bat', n: 24, gap: 0.25, at: 3 },
+      { t: 'fairy', n: 4, gap: 1.3, at: 7 },
+    ],
+    [
+      { t: 'golem', n: 11, gap: 1.4 },
+      { t: 'fairy', n: 4, gap: 1.2, at: 2 },
+      { t: 'bat', n: 26, gap: 0.24, at: 5 },
+    ],
+    [
+      { t: 'golem', n: 12, gap: 1.3 },
+      { t: 'bat', n: 28, gap: 0.22, at: 2 },
+      { t: 'fairy', n: 5, gap: 1.2, at: 6 },
+      { t: 'slime', n: 18, gap: 0.35, at: 9 },
+    ],
+  ],
+};
+
+// 20웨이브 최종 보스: 더 튼튼하고 보상 골드가 풍성하다.
+const FINAL_WAVE = {
+  1: [
+    { t: 'finalboss', n: 1, gap: 0, at: 1 },
+    { t: 'golem', n: 6, gap: 1.9, at: 5 },
+    { t: 'bat', n: 18, gap: 0.3, at: 8 },
+    { t: 'fairy', n: 3, gap: 1.4, at: 12 },
+  ],
+  2: [
+    { t: 'finalboss', n: 1, gap: 0, at: 1 },
+    { t: 'golem', n: 7, gap: 1.8, at: 5 },
+    { t: 'bat', n: 20, gap: 0.28, at: 8 },
+    { t: 'fairy', n: 3, gap: 1.4, at: 12 },
+  ],
+  3: [
+    { t: 'finalboss', n: 1, gap: 0, at: 1 },
+    { t: 'golem', n: 8, gap: 1.7, at: 4 },
+    { t: 'bat', n: 24, gap: 0.26, at: 7 },
+    { t: 'fairy', n: 4, gap: 1.3, at: 11 },
+  ],
+};
+
+for (const stage of STAGES) {
+  stage.waves = [...stage.waves.slice(0, 9), MID_BOSS[stage.id], ...LATE_WAVES[stage.id], FINAL_WAVE[stage.id]];
+}
 
 export const SKILLS = {
   meteor: {

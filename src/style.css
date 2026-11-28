@@ -1371,3 +1371,543 @@ p {
   color: #5d7d52;
   line-height: 1.5;
 }
+
+/* ---------------- 계정 · 금전 · 영구 강화 (v0.5) ---------------- */
+.account-bar {
+  flex: none;
+  height: 52px;
+  border-radius: 16px;
+  background: #fffdf7;
+  border: 2px solid var(--line);
+  box-shadow: 0 3px 0 rgba(160, 130, 110, 0.12);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 6px;
+  overflow: hidden;
+}
+
+.account-bar.logged {
+  background: linear-gradient(180deg, #f5fbf1, #eaf7e4);
+  border-color: rgba(130, 180, 120, 0.45);
+}
+
+.ab-login-btn {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  min-width: 0;
+}
+
+.ab-avatar {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 12px;
+  background: #fff;
+  border: 1.5px solid rgba(140, 115, 95, 0.14);
+  display: grid;
+  place-items: center;
+}
+
+.ab-avatar .ico {
+  width: 22px;
+  height: 22px;
+}
+
+.ab-txt {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.ab-txt b {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: #54724a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-bar:not(.logged) .ab-txt b {
+  color: #6d7f62;
+  font-size: 12px;
+}
+
+.ab-txt small {
+  display: block;
+  font-size: 10.5px;
+  color: #94a58e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ab-go {
+  flex: none;
+  font-size: 12px;
+  color: #fff;
+  background: linear-gradient(180deg, #ffb0c2, #ff92ab);
+  border-radius: 999px;
+  padding: 5px 11px;
+  box-shadow: 0 2px 0 #e57b95;
+}
+
+.ab-gold {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  color: #d79a26;
+  background: #fff6df;
+  border: 1.5px solid #f0d79a;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.ab-gold .ico {
+  width: 15px;
+  height: 15px;
+}
+
+.ab-gold b {
+  font-weight: 400;
+}
+
+.ab-gold small {
+  font-size: 9px;
+  color: #bb9c6c;
+}
+
+.ab-logout {
+  flex: none;
+  font-size: 10.5px;
+  color: #9a8573;
+  background: #f4ead9;
+  border-radius: 999px;
+  padding: 5px 8px;
+}
+
+.row2 .soft-btn {
+  font-size: 13px;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.row2 .soft-btn .ico {
+  width: 17px;
+  height: 17px;
+}
+
+.build-card .bc-dmg {
+  font-size: 9.5px;
+  color: #8a9a80;
+  background: #f1f8ec;
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 14px;
+}
+
+.build-card .bc-dmg.buffed {
+  color: #4d8a3c;
+  background: #e0f4d5;
+}
+
+/* 영구 강화 화면 */
+.up-gold-pill {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff6df;
+  border: 1.5px solid #f0d79a;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 13px;
+  color: #d79a26;
+}
+
+.up-gold-pill .ico {
+  width: 15px;
+  height: 15px;
+}
+
+.up-gold-pill b {
+  font-weight: 400;
+}
+
+.up-tip {
+  background: #fff8e6;
+  border: 2px dashed rgba(230, 190, 120, 0.7);
+  border-radius: 16px;
+  padding: 11px 13px;
+  font-size: 11.5px;
+  color: #8a6f45;
+  line-height: 1.5;
+}
+
+.up-tip b {
+  font-weight: 400;
+  color: #b07c1e;
+}
+
+.up-notice {
+  font-size: 11.5px;
+  color: #3f7a52;
+  background: #eaf7ee;
+  border-radius: 12px;
+  padding: 7px 11px;
+}
+
+.up-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fffdf7;
+  border: 2px solid rgba(140, 115, 95, 0.12);
+  border-radius: 18px;
+  padding: 8px 10px;
+}
+
+.up-row img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  flex: none;
+}
+
+.up-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.up-info h4 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 400;
+  color: #554232;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.up-lv {
+  font-size: 9.5px;
+  color: #4f8a3c;
+  background: #eef8ea;
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.up-info p {
+  margin-top: 3px;
+  font-size: 11px;
+  color: #9a8573;
+}
+
+.up-info p b {
+  font-weight: 400;
+  color: #6b5645;
+}
+
+.up-info p b.up-now {
+  color: #d9772a;
+}
+
+.up-buy {
+  flex: none;
+  width: 88px;
+  height: 46px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffe08f, #ffc94f);
+  border: 2px solid #e8b13e;
+  box-shadow: 0 3px 0 #d99f2c;
+  color: #74531c;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  gap: 1px;
+}
+
+.up-buy span {
+  font-size: 13px;
+}
+
+.up-buy small {
+  font-size: 9px;
+  opacity: 0.78;
+}
+
+.up-buy:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.up-buy.off {
+  background: #f1e8d8;
+  border-color: #ddd0bd;
+  box-shadow: none;
+  color: #a99a88;
+}
+
+.up-foot {
+  text-align: center;
+  font-size: 11px;
+  color: #a08d7c;
+  padding: 2px 0 4px;
+}
+
+.up-guest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  background: #fffdf7;
+  border: 2px dashed rgba(140, 170, 130, 0.55);
+  border-radius: 20px;
+  padding: 22px 18px;
+  text-align: center;
+}
+
+.up-guest-ico .ico {
+  width: 36px;
+  height: 36px;
+}
+
+.up-guest b {
+  font-size: 15px;
+  font-weight: 400;
+  color: #4f7245;
+}
+
+.up-guest p {
+  font-size: 12px;
+  color: #9a8573;
+  line-height: 1.45;
+}
+
+.up-login {
+  width: 100%;
+  height: 46px;
+  border-radius: 15px;
+  font-size: 15px;
+}
+
+/* 로그인 / 회원가입 모달 */
+.login-card {
+  position: relative;
+  gap: 9px;
+  padding: 20px 18px 18px;
+}
+
+.login-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  margin: 0;
+}
+
+.login-head h2 {
+  font-size: 23px;
+}
+
+.login-head p {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: #9a8573;
+}
+
+.login-tabs {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  background: #f4ead9;
+  border-radius: 14px;
+  padding: 4px;
+}
+
+.login-tab {
+  flex: 1;
+  height: 34px;
+  border-radius: 11px;
+  font-size: 13.5px;
+  color: #8a7666;
+}
+
+.login-tab.on {
+  background: #fffdf7;
+  color: #5b4738;
+  box-shadow: 0 2px 0 rgba(160, 130, 110, 0.14);
+}
+
+.login-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.login-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 0 10px;
+  height: 48px;
+}
+
+.login-field span {
+  flex: none;
+  width: 48px;
+  font-size: 11.5px;
+  color: #a08d7c;
+  text-align: left;
+}
+
+.login-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 16px;
+  color: #5b4738;
+  padding: 0;
+}
+
+.login-field input::placeholder {
+  color: #c9b8a5;
+  font-size: 11.5px;
+}
+
+.login-msg {
+  min-height: 16px;
+  font-size: 11.5px;
+  color: #5f9450;
+  line-height: 1.3;
+}
+
+.login-msg.err {
+  color: #e2685f;
+}
+
+.login-submit {
+  width: 100%;
+  height: 48px;
+  border-radius: 16px;
+  font-size: 16px;
+}
+
+.login-rewards {
+  width: 100%;
+  font-size: 11px;
+  color: #9a8573;
+  background: #fdf5e8;
+  border-radius: 12px;
+  padding: 7px 9px;
+  line-height: 1.35;
+}
+
+.login-rewards b {
+  font-weight: 400;
+  color: #c08a1e;
+  margin-right: 4px;
+}
+
+/* 결과 모달 금전 보상 */
+.result-money {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff8e6;
+  border: 2px solid #f0d79a;
+  border-radius: 14px;
+  padding: 7px 10px;
+  margin-top: 2px;
+}
+
+.result-money .rm-label {
+  flex: none;
+  font-size: 10px;
+  color: #b98a3a;
+}
+
+.result-money b {
+  font-size: 15px;
+  font-weight: 400;
+  color: #a9700f;
+}
+
+.result-money .rm-plus {
+  color: #d9772a;
+}
+
+.result-money small {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: #a08d7c;
+}
+
+.result-money.guest {
+  background: #eef3ff;
+  border-color: #c3d3f0;
+}
+
+.result-money.guest b {
+  font-size: 11.5px;
+  color: #51648c;
+}
+
+.rm-login {
+  margin-left: auto;
+  flex: none;
+  font-size: 11.5px;
+  color: #fff;
+  background: linear-gradient(180deg, #8fb8ea, #6f9fdc);
+  border-radius: 999px;
+  padding: 5px 10px;
+  box-shadow: 0 2px 0 #5b87c0;
+}
+
+/* 앱 토스트 */
+.app-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  transform: translate(-50%, 12px);
+  background: rgba(70, 55, 45, 0.9);
+  color: #fff8ee;
+  font-size: 12.5px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s, transform 0.18s;
+  z-index: 30;
+  max-width: 330px;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.app-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* 영구 강화 화면: 상단 사운드 버튼(우측 상단 고정)과 겹치지 않게 금전 표시 자리를 비운다. */
+#screen-upgrade .simple-head {
+  padding-right: 56px;
+}

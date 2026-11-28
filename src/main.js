@@ -1,8 +1,9 @@
 import './style.css';
-import { STAGES, TOWERS, ENEMIES, SKILLS, TOWER_ORDER, ENEMY_ORDER, FIELD } from './data.js';
+import { STAGES, TOWERS, ENEMIES, SKILLS, TOWER_ORDER, ENEMY_ORDER, FIELD, WAVE_TOTAL } from './data.js';
 import { Game, TARGET_LABEL } from './engine.js';
 import { createBackground, drawGame, drawMiniMap, drawEnemyIcon } from './render.js';
 import { playMusic, stopMusic, duckMusic, sfx, toggleMuted, isMuted, onMuteChange, audioDebug, resetDebugPlays } from './audio.js';
+import { account, CLEAR_REWARD, UPGRADE_COST, UPGRADE_STEP } from './account.js';
 
 const app = document.getElementById('app');
 
@@ -24,17 +25,24 @@ const I = {
   star: (on) =>
     `<svg class="star-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.7 5.4 6 .9-4.35 4.2 1.03 6L12 17.05 6.62 19.9l1.03-6L3.3 9.7l6-.9z" fill="${on ? '#ffcf5c' : '#e3d8c8'}" stroke="${on ? '#e2a93a' : '#d6cabb'}" stroke-width="1.5"/></svg>`,
   diff: (n) => [1, 2, 3].map((i) => `<svg class="diff-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.7 5.4 6 .9-4.35 4.2 1.03 6L12 17.05 6.62 19.9l1.03-6L3.3 9.7l6-.9z" fill="${i <= n ? '#ffcf5c' : '#ece2d4'}" stroke="${i <= n ? '#e2a93a' : '#ddd0be'}" stroke-width="1.4"/></svg>`).join(''),
+  user: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.4" r="4.1" fill="#ffd9b0" stroke="#d9a97a" stroke-width="1.6"/><path d="M4.4 20.2c0-3.9 3.4-6.2 7.6-6.2s7.6 2.3 7.6 6.2z" fill="#bfe0ff" stroke="#88b7de" stroke-width="1.6"/></svg>`,
+  train: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4V8.2" stroke="#5f8f4c" stroke-width="2.4" stroke-linecap="round"/><path d="M7.4 12.6L12 7.6l4.6 5" fill="none" stroke="#5f8f4c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 20.4h14" stroke="#5f8f4c" stroke-width="2.4" stroke-linecap="round"/></svg>`,
 };
+
+const fmtNum = (n) => (Math.round(n * 10) / 10).toString();
+const pctText = (mul) => `+${Math.round((mul - 1) * 100)}%`;
 
 const dexRows = (list, kind) =>
   list
     .map((id) => {
       const d = kind === 'tower' ? TOWERS[id] : ENEMIES[id];
+      const mul = kind === 'tower' ? account.multiplier(id) : 1;
       const meta =
         kind === 'tower'
           ? [
               `건설 ${d.cost}G`,
-              `공격력 ${d.levels[0].dmg}~${d.levels[2].dmg}`,
+              `공격력 ${fmtNum(d.levels[0].dmg * mul)}~${fmtNum(d.levels[2].dmg * mul)}`,
+              mul > 1 ? `영구강화 ${pctText(mul)}` : '',
               `사거리 ${d.levels[0].range}`,
               d.splash ? `범위 ${d.levels[2].splash || d.splash}` : '',
               d.pierce ? `일자 관통 ${d.levels[0].lines || 1}줄` : '',
@@ -62,6 +70,16 @@ const dexRows = (list, kind) =>
     })
     .join('');
 
+const codexHTML = () => `
+  <div class="section-title">타워 5종</div>
+  ${dexRows(TOWER_ORDER, 'tower')}
+  <div class="section-title">적 6종</div>
+  ${dexRows(ENEMY_ORDER, 'enemy')}
+  <div class="tip">상성 팁 — <b>바위 골렘</b>은 물리 피해를 45% 줄여요. <b>별빛 저격수</b>의 마법 피해가 답! <b>치유 요정</b>은 주변을 계속 낫게 하니 먼저 잡아 주세요. 20웨이브의 <b>별을 삼킨 대왕</b>은 더 튼튼하니 마지막 웨이브 전에 진화·영구 강화를 끝내 두세요.</div>`;
+
+// 계정·영구 금전은 화면을 그리기 전에 복원한다(새로고침해도 로그인·금전 유지).
+account.init();
+
 app.innerHTML = `
   <section class="screen active" id="screen-home">
     <div class="hero">
@@ -74,8 +92,10 @@ app.innerHTML = `
       </div>
     </div>
     <div class="home-body">
+      <div class="account-bar" id="account-bar"></div>
       <button class="big-btn" id="btn-start">스테이지 선택하기 <span class="arrow">${I.play}</span></button>
       <div class="row2">
+        <button class="soft-btn upgrade-btn" id="btn-upgrade">${I.train} 영구 강화</button>
         <button class="soft-btn" id="btn-codex">${I.book} 타워 도감</button>
         <button class="soft-btn" id="btn-howto">${I.help} 플레이 방법</button>
       </div>
@@ -85,7 +105,7 @@ app.innerHTML = `
       </div>
       <div class="home-note">
         <b>뽑기, 랜덤 없음</b> | 배치와 타이밍, 타워 상성으로만 승부해요<br>
-        프로토타입 v0.4 | 스테이지 3종, 웨이브 10, 진화 후 3단계 강화, 사운드
+        프로토타입 v0.5 | 스테이지 3종 × 웨이브 20, 계정·금전 영구 강화, 사운드
       </div>
     </div>
   </section>
@@ -149,6 +169,7 @@ app.innerHTML = `
             <button class="build-card" data-build="${id}">
               <img src="${TOWERS[id].icon}" alt="${TOWERS[id].name}">
               <span class="bc-name">${TOWERS[id].name.replace(' ', '<br>')}</span>
+              <span class="bc-dmg" data-bc-dmg="${id}">공 ${TOWERS[id].levels[0].dmg}</span>
               <span class="bc-cost">${I.coin} ${TOWERS[id].cost}</span>
             </button>`
           ).join('')}
@@ -187,12 +208,17 @@ app.innerHTML = `
       <h2>타워 도감</h2>
     </div>
     <div class="scroll-body" id="codex-body">
-      <div class="section-title">타워 5종</div>
-      ${dexRows(TOWER_ORDER, 'tower')}
-      <div class="section-title">적 5종</div>
-      ${dexRows(ENEMY_ORDER, 'enemy')}
-      <div class="tip">상성 팁 — <b>바위 골렘</b>은 물리 피해를 45% 줄여요. <b>별빛 저격수</b>의 마법 피해가 답! <b>치유 요정</b>은 주변을 계속 낫게 하니 먼저 잡아 주세요.</div>
+      ${codexHTML()}
     </div>
+  </section>
+
+  <section class="screen" id="screen-upgrade">
+    <div class="simple-head">
+      <button class="icon-btn" data-back="home">${I.back}</button>
+      <h2>영구 강화</h2>
+      <div class="up-gold-pill">${I.coin}<b id="up-gold">0</b></div>
+    </div>
+    <div class="scroll-body" id="upgrade-body"></div>
   </section>
 
   <section class="screen" id="screen-howto">
@@ -206,6 +232,8 @@ app.innerHTML = `
       <div class="howto-step"><div class="num">3</div><div><b>타워를 탭해 강화 · 진화</b><p>최대 3레벨까지 강화되고, 3레벨을 찍으면 <b>진화</b>할 수 있어요. 진화하면 타워마다 고유 능력이 열리고, 그 뒤에도 <b>진화 Lv.1 → Lv.2 → Lv.3(MAX)</b>까지 3단계 더 강화돼요. 판매하면 투자한 골드의 70%를 돌려받아요.</p></div></div>
       <div class="howto-step"><div class="num">4</div><div><b>다음 웨이브를 미리 보고 일찍 불러요</b><p>오른쪽 버튼으로 다음 웨이브를 앞당기면, 남은 준비 시간만큼 보너스 골드를 받아요.</p></div></div>
       <div class="howto-step"><div class="num">5</div><div><b>스킬은 타이밍이 전부</b><p>별똥별은 위치를 지정해 광역 피해, 얼음 마법은 모든 적을 3.5초 얼려요. 쿨타임을 확인하세요.</p></div></div>
+      <div class="howto-step"><div class="num">6</div><div><b>로그인하면 클리어할 때마다 금전이 쌓여요</b><p>홈 화면 위쪽에서 아이디·비밀번호로 가입/로그인해요. 로그인 상태에서 스테이지를 깨면 <b>1단계 +10 · 2단계 +20 · 3단계 +30 금전</b>이 계정에 영구히 쌓이고, 새로고침해도 그대로예요. 로그인하지 않아도 플레이는 됩니다.</p></div></div>
+      <div class="howto-step"><div class="num">7</div><div><b>영구 강화로 타워 공격력을 올려요</b><p>홈의 <b>영구 강화</b>에서 5종 타워를 각각 <b>고정 30 금전</b>으로 강화하면 기본 공격력이 <b>+10%씩 영구히</b> 올라요(1강 110%, 2강 120%…). 강화는 전투 중 건설·강화·진화한 타워에도 그대로 적용돼요.</p></div></div>
       <div class="tip"><b>운빨 0%</b> — 뽑기, 치명타 확률, 랜덤 드롭이 없어요. 모든 피해량과 적 구성이 고정이라, 배치와 업그레이드 순서, 스킬 타이밍만으로 승부가 갈려요. 배속 버튼은 1x → 2x → 3x로 돌아가요.</div>
     </div>
   </section>
@@ -220,11 +248,33 @@ app.innerHTML = `
         <div><small>처치</small><b id="rs-kills">0</b></div>
         <div><small>획득 골드</small><b id="rs-gold">0</b></div>
       </div>
+      <div class="result-money" id="result-money"></div>
       <div class="modal-btns">
         <button class="btn-primary" id="btn-next">다음 스테이지</button>
         <button class="btn-ghost" id="btn-retry">다시 도전</button>
         <button class="btn-ghost" id="btn-to-stages">스테이지 선택</button>
       </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay-login">
+    <div class="card-modal login-card">
+      <button class="sheet-close login-close" id="btn-login-close" type="button" aria-label="닫기">${I.close}</button>
+      <div class="login-head">
+        <h2 id="login-title">로그인</h2>
+        <p>계정을 만들면 클리어할 때마다 금전이 쌓여요</p>
+      </div>
+      <div class="login-tabs">
+        <button class="login-tab on" data-mode="login" type="button">로그인</button>
+        <button class="login-tab" data-mode="signup" type="button">회원가입</button>
+      </div>
+      <div class="login-form">
+        <label class="login-field"><span>아이디</span><input id="login-id" type="text" maxlength="12" autocomplete="username" placeholder="한글·영문·숫자 2~12자"></label>
+        <label class="login-field"><span>비밀번호</span><input id="login-pw" type="password" maxlength="30" autocomplete="current-password" placeholder="4자 이상"></label>
+        <p class="login-msg" id="login-msg" role="status"></p>
+        <button class="btn-primary login-submit" id="login-submit" type="button">로그인</button>
+      </div>
+      <div class="login-rewards"><b>클리어 보상</b> 1단계 +10 · 2단계 +20 · 3단계 +30 금전</div>
     </div>
   </div>
 
@@ -241,11 +291,13 @@ app.innerHTML = `
     </div>
   </div>
 
+  <div class="app-toast" id="app-toast"></div>
+
   <button class="mute-fab" id="btn-mute" type="button" aria-label="소리 끄기">${I.soundOn}</button>
 `;
 
 // ---------- 화면 ----------
-const screens = ['home', 'stages', 'game', 'codex', 'howto'];
+const screens = ['home', 'stages', 'game', 'codex', 'howto', 'upgrade'];
 function showScreen(name) {
   screens.forEach((s) => {
     document.getElementById(`screen-${s}`).classList.toggle('active', s === name);
@@ -379,6 +431,8 @@ function startStage(i) {
 
   game = new Game(stage, {
     onEnd: (result, stats) => setTimeout(() => showResult(result, stats), 650),
+    // 영구 강화(계정)로 올린 타워별 공격력 배율 — 건설·강화·진화 후 공격력에 그대로 곱해진다.
+    dmgMul: (type) => account.multiplier(type),
   });
   showScreen('game');
   syncHud(true);
@@ -650,7 +704,9 @@ function syncSheets() {
     sheetCache.upText = upText;
     sheetCache.max = !canUp;
   }
-  const lv = evolved ? `★ 진화 Lv.${evoLevel}${tierMaxed ? ' (MAX)' : ''}` : `Lv.${tw.level + 1}`;
+  const lvBase = evolved ? `★ 진화 Lv.${evoLevel}${tierMaxed ? ' (MAX)' : ''}` : `Lv.${tw.level + 1}`;
+  const mul = account.multiplier(tw.type);
+  const lv = mul > 1 ? `${lvBase} · 영구 ${pctText(mul)}` : lvBase;
   if (sheetCache.lv !== lv) {
     document.getElementById('ts-lv').textContent = lv;
     sheetCache.lv = lv;
@@ -772,6 +828,238 @@ document.getElementById('ts-sell').addEventListener('click', () => {
   syncHud();
 });
 
+// ---------- 계정 · 금전 · 영구 강화 ----------
+const accountBar = document.getElementById('account-bar');
+const loginOverlay = document.getElementById('overlay-login');
+const loginIdInput = document.getElementById('login-id');
+const loginPwInput = document.getElementById('login-pw');
+const loginMsg = document.getElementById('login-msg');
+const loginSubmit = document.getElementById('login-submit');
+const loginTitle = document.getElementById('login-title');
+const upgradeBody = document.getElementById('upgrade-body');
+let loginMode = 'login';
+let upNotice = '';
+let toastTimer = 0;
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function toastNotice(text) {
+  const el = document.getElementById('app-toast');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1900);
+}
+
+function renderAccountBar() {
+  const st = account.state();
+  if (!accountBar) return;
+  accountBar.classList.toggle('logged', st.loggedIn);
+  if (st.loggedIn) {
+    const totalUp = TOWER_ORDER.reduce((n, id) => n + (st.upgrades[id] || 0), 0);
+    accountBar.innerHTML = `
+      <div class="ab-avatar">${I.user}</div>
+      <div class="ab-txt">
+        <b>${esc(st.id)}</b>
+        <small>클리어 ${st.clears}회 · 영구강화 ${totalUp}단계</small>
+      </div>
+      <div class="ab-gold">${I.coin}<b>${st.gold}</b><small>금전</small></div>
+      <button class="ab-logout" id="btn-logout" type="button">로그아웃</button>`;
+  } else {
+    accountBar.innerHTML = `
+      <button class="ab-login-btn" id="btn-login-open" type="button">
+        <div class="ab-avatar">${I.user}</div>
+        <div class="ab-txt">
+          <b>로그인하면 클리어 시 금전이 쌓여요</b>
+          <small>1단계 +10 · 2단계 +20 · 3단계 +30 금전</small>
+        </div>
+        <span class="ab-go">로그인</span>
+      </button>`;
+  }
+}
+
+function renderBuildCards() {
+  document.querySelectorAll('[data-bc-dmg]').forEach((el) => {
+    const id = el.dataset.bcDmg;
+    const def = TOWERS[id];
+    if (!def) return;
+    const mul = account.multiplier(id);
+    el.textContent = `공 ${fmtNum(def.levels[0].dmg * mul)}`;
+    el.classList.toggle('buffed', mul > 1);
+    el.title = mul > 1 ? `영구 강화 ${pctText(mul)} 적용` : '영구 강화 없음';
+  });
+}
+
+function renderCodex() {
+  const body = document.getElementById('codex-body');
+  if (body) body.innerHTML = codexHTML();
+}
+
+function renderUpgrade() {
+  const st = account.state();
+  const goldEl = document.getElementById('up-gold');
+  if (goldEl) goldEl.textContent = st.gold;
+  if (!upgradeBody) return;
+  if (!st.loggedIn) {
+    upgradeBody.innerHTML = `
+      <div class="up-guest">
+        <div class="up-guest-ico">${I.coin}</div>
+        <b>로그인하면 영구 강화를 할 수 있어요</b>
+        <p>스테이지를 깨서 모은 금전으로 타워 공격력을 영구히 올릴 수 있어요.</p>
+        <button class="btn-primary up-login" data-up-login type="button">로그인 / 회원가입</button>
+      </div>`;
+    return;
+  }
+  const rows = TOWER_ORDER.map((id) => {
+    const def = TOWERS[id];
+    const lv = st.upgrades[id] || 0;
+    const mul = account.multiplier(id);
+    const base = def.levels[0].dmg;
+    const now = base * mul;
+    const maxed = lv >= 10;
+    const poor = st.gold < UPGRADE_COST;
+    return `
+      <div class="up-row">
+        <img src="${def.icon}" alt="${def.name}">
+        <div class="up-info">
+          <h4>${def.name}<span class="up-lv">${lv}강 · ${pctText(mul)}</span></h4>
+          <p>기본 공격력 <b>${fmtNum(base)}</b> → <b class="up-now">${fmtNum(now)}</b></p>
+        </div>
+        <button class="up-buy${poor || maxed ? ' off' : ''}" data-up="${id}" type="button" ${poor || maxed ? 'disabled' : ''}>
+          <span>${maxed ? 'MAX' : `${UPGRADE_COST} 강화`}</span>
+          <small>${maxed ? '완료' : '공격력 +10%'}</small>
+        </button>
+      </div>`;
+  }).join('');
+  const foot = st.gold < UPGRADE_COST
+    ? `보유 ${st.gold} 금전 — ${UPGRADE_COST - st.gold} 금전 부족해요. 스테이지를 클리어해 모아 보세요.`
+    : `보유 ${st.gold} 금전 · 스테이지를 클리어하면 금전을 더 모을 수 있어요.`;
+  upgradeBody.innerHTML = `
+    <div class="up-tip">
+      <b>영구 강화 훈련소</b> — 타워 하나를 <b>${UPGRADE_COST} 금전</b>으로 강화하면 기본 공격력이 <b>+${Math.round(UPGRADE_STEP * 100)}%</b>씩 영구히 올라요(전투 중 건설·강화·진화한 타워 모두 적용).
+    </div>
+    ${upNotice ? `<div class="up-notice">${esc(upNotice)}</div>` : ''}
+    ${rows}
+    <div class="up-foot">${foot}</div>`;
+}
+
+function refreshAccountUI() {
+  renderAccountBar();
+  renderBuildCards();
+  renderCodex();
+  renderUpgrade();
+}
+
+account.subscribe(refreshAccountUI);
+
+function applyLoginMode() {
+  const signup = loginMode === 'signup';
+  loginTitle.textContent = signup ? '회원가입' : '로그인';
+  loginSubmit.textContent = signup ? '계정 만들기' : '로그인';
+  loginPwInput.autocomplete = signup ? 'new-password' : 'current-password';
+  document.querySelectorAll('.login-tab').forEach((b) => b.classList.toggle('on', b.dataset.mode === loginMode));
+}
+
+function loginError(msg) {
+  loginMsg.textContent = msg || '';
+  loginMsg.classList.toggle('err', !!msg);
+}
+
+function openLogin(mode = 'login') {
+  loginMode = mode;
+  applyLoginMode();
+  loginError('');
+  loginOverlay.classList.add('open');
+  setTimeout(() => {
+    scheduleFit();
+    loginIdInput.focus({ preventScroll: true });
+  }, 160);
+}
+
+function closeLogin() {
+  loginOverlay.classList.remove('open');
+  loginPwInput.value = '';
+  loginError('');
+}
+
+function submitLogin() {
+  const id = loginIdInput.value.trim();
+  const pw = loginPwInput.value;
+  const res = loginMode === 'signup' ? account.signUp(id, pw) : account.signIn(id, pw);
+  if (!res.ok) {
+    loginError(res.msg);
+    return;
+  }
+  closeLogin();
+  loginIdInput.value = '';
+  loginPwInput.value = '';
+  sfx('upgrade');
+  toastNotice(res.msg);
+}
+
+accountBar.addEventListener('click', (ev) => {
+  const out = ev.target.closest('#btn-logout');
+  if (out) {
+    account.signOut();
+    upNotice = '';
+    toastNotice('로그아웃했어요. 플레이는 그대로 할 수 있어요.');
+    return;
+  }
+  if (!account.isLoggedIn()) openLogin('login');
+});
+
+if (upgradeBody) {
+  upgradeBody.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-up-login]')) {
+      openLogin('login');
+      return;
+    }
+    const btn = ev.target.closest('[data-up]');
+    if (!btn) return;
+    const id = btn.dataset.up;
+    const res = account.buyUpgrade(id);
+    if (!res.ok) {
+      upNotice = res.msg;
+      toastNotice(res.msg);
+      renderUpgrade();
+      return;
+    }
+    upNotice = `${TOWERS[id].name} 영구 강화 ${res.level}강 · 공격력 ${pctText(account.multiplier(id))}`;
+    sfx('upgrade');
+    toastNotice(upNotice);
+    renderUpgrade();
+  });
+}
+
+document.getElementById('result-money').addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-result-login]')) openLogin('login');
+});
+
+loginSubmit.addEventListener('click', submitLogin);
+[loginIdInput, loginPwInput].forEach((inp) => {
+  inp.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      submitLogin();
+    }
+  });
+});
+document.querySelectorAll('.login-tab').forEach((b) => {
+  b.addEventListener('click', () => {
+    loginMode = b.dataset.mode === 'signup' ? 'signup' : 'login';
+    applyLoginMode();
+    loginError('');
+    loginIdInput.focus({ preventScroll: true });
+  });
+});
+document.getElementById('btn-login-close').addEventListener('click', closeLogin);
+loginOverlay.addEventListener('click', (ev) => {
+  if (ev.target === loginOverlay) closeLogin();
+});
+
+refreshAccountUI();
+
 // ---------- 결과 / 일시정지 ----------
 function showResult(result, stats) {
   resultShown = true;
@@ -790,6 +1078,28 @@ function showResult(result, stats) {
   document.getElementById('rs-lives').textContent = `${stats.lives}/${stats.maxLives}`;
   document.getElementById('rs-kills').textContent = stats.kills;
   document.getElementById('rs-gold').textContent = stats.earned;
+
+  // 금전 보상: 승리 처리 때 한 판에 한 번만 지급한다(중복 지급 가드).
+  let reward = 0;
+  if (win && game && !game.rewardPaid) {
+    game.rewardPaid = true;
+    if (account.isLoggedIn()) {
+      reward = CLEAR_REWARD[stage.id] || 0;
+      account.addGold(reward);
+      account.countClear();
+    }
+  }
+  const total = account.gold();
+  const moneyEl = document.getElementById('result-money');
+  if (account.isLoggedIn()) {
+    moneyEl.className = 'result-money logged';
+    moneyEl.innerHTML = win
+      ? `<span class="rm-label">클리어 보상</span><b class="rm-plus">+${reward} 금전</b><small>보유 ${total} 금전</small>`
+      : `<span class="rm-label">이번 판 보상 없음</span><b>보유 ${total} 금전</b><small>승리하면 ${CLEAR_REWARD[stage.id] || 0} 금전을 받아요</small>`;
+  } else {
+    moneyEl.className = 'result-money guest';
+    moneyEl.innerHTML = `<span class="rm-label">클리어 보상</span><b>로그인하면 금전이 쌓여요</b><button class="rm-login" data-result-login type="button">로그인 / 가입</button>`;
+  }
   const nextBtn = document.getElementById('btn-next');
   const hasNext = win && stageIndex < STAGES.length - 1;
   nextBtn.style.display = hasNext ? '' : 'none';
@@ -841,6 +1151,10 @@ document.getElementById('btn-quit').addEventListener('click', () => {
 document.getElementById('btn-start').addEventListener('click', () => showScreen('stages'));
 document.getElementById('btn-codex').addEventListener('click', () => showScreen('codex'));
 document.getElementById('btn-howto').addEventListener('click', () => showScreen('howto'));
+document.getElementById('btn-upgrade').addEventListener('click', () => {
+  renderUpgrade();
+  showScreen('upgrade');
+});
 document.getElementById('btn-codex-game').addEventListener('click', () => {
   if (game && !game.finished) {
     game.paused = true;
@@ -911,6 +1225,9 @@ window.__sdtd = {
   get stageIndex() {
     return stageIndex;
   },
+  get stages() {
+    return STAGES;
+  },
   startStage,
   showScreen,
   syncAll() {
@@ -926,9 +1243,19 @@ window.__sdtd = {
   audioSfx: sfx,
   audioToggle: toggleMuted,
   fit,
+  account,
+  openLogin,
+  closeLogin,
+  renderUpgrade,
+  refreshAccountUI,
+  waveTotal: WAVE_TOTAL,
 };
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (loginOverlay.classList.contains('open')) {
+      closeLogin();
+      return;
+    }
     if (game && !game.finished) {
       if (game.paused) closePause();
       else openPause();

@@ -1,4 +1,4 @@
-import { FIELD, TOWERS, ENEMIES, SKILLS } from './data.js';
+import { FIELD, TOWERS, ENEMIES, SKILLS, waveHpMul, waveSpeedMul } from './data.js';
 import { sfx } from './audio.js';
 
 let uid = 1;
@@ -40,6 +40,8 @@ export class Game {
   constructor(stage, opts = {}) {
     this.stage = stage;
     this.onEnd = opts.onEnd || (() => {});
+    // 영구 강화(계정) 배율: 타워 종류별 공격력 배수. 로그인하지 않았으면 항상 1.
+    this.dmgMul = opts.dmgMul || (() => 1);
     this.lanes = stage.lanes.map(buildLane);
     this.slots = stage.slots.map((s) => ({ x: s.x, y: s.y }));
     this.waves = stage.waves;
@@ -139,7 +141,7 @@ export class Game {
         const t = startAt + (g.at || 0) + k * (g.gap ?? 1);
         const lane = this.lanes.length > 1 ? this.spawnCounter % this.lanes.length : 0;
         this.spawnCounter += 1;
-        this.pendingSpawns.push({ t, type: g.t, lane });
+        this.pendingSpawns.push({ t, type: g.t, lane, wave: i + 1 });
       }
     }
     this.pendingSpawns.sort((a, b) => a.t - b.t);
@@ -171,7 +173,7 @@ export class Game {
     // 소환 예약
     while (this.pendingSpawns.length && this.pendingSpawns[0].t <= this.time) {
       const s = this.pendingSpawns.shift();
-      this.spawnEnemy(s.type, s.lane);
+      this.spawnEnemy(s.type, s.lane, s.wave);
     }
     if (!this.spawnsDone && this.pendingSpawns.length === 0) {
       this.spawnsDone = true;
@@ -218,9 +220,9 @@ export class Game {
     this.frostFlash = Math.max(0, this.frostFlash - dt * 1.4);
   }
 
-  spawnEnemy(type, laneIdx) {
+  spawnEnemy(type, laneIdx, waveNo = Math.max(1, this.waveIndex)) {
     const d = ENEMIES[type];
-    const hp = Math.round(d.hp * this.stage.hpMul);
+    const hp = Math.round(d.hp * this.stage.hpMul * waveHpMul(waveNo));
     const lane = this.lanes[laneIdx] || this.lanes[0];
     const p = lanePoint(lane, 0);
     const e = {
@@ -236,7 +238,7 @@ export class Game {
       shield: 0,
       maxShield: d.heal ? d.heal.maxShield : 0,
       r: d.r,
-      speedMul: 1,
+      speedMul: waveSpeedMul(waveNo),
       slowUntil: 0,
       slowFactor: 0,
       freezeUntil: 0,
@@ -257,7 +259,7 @@ export class Game {
       if (e.hitT > 0) e.hitT -= dt;
 
       if (!frozen) {
-        let sp = d.speed;
+        let sp = d.speed * (e.speedMul || 1);
         if (slowed) sp *= 1 - Math.min(0.85, e.slowFactor);
         e.dist += sp * dt;
       }
@@ -311,6 +313,9 @@ export class Game {
       const ti = Math.min(tiers.length - 1, Math.max(0, (tw.evoLevel || 1) - 1));
       st = { ...base, ...tiers[ti] };
     }
+    // 영구 강화 배율은 건설·강화·진화 후에도 기본 공격력에 그대로 곱해진다.
+    const mul = typeof this.dmgMul === 'function' ? this.dmgMul(tw.type) : 1;
+    if (mul !== 1) st = { ...st, dmg: st.dmg * mul };
     const shots = st.shots || 1;
     const lines = st.lines || 1;
     return {
@@ -319,6 +324,7 @@ export class Game {
       shots,
       lines,
       evolved,
+      dmgMul: mul,
       evoLevel: evolved ? tw.evoLevel || 1 : 0,
       evoMax: def.evolve ? (def.evolve.tiers ? def.evolve.tiers.length : 1) : 0,
       dps: (st.dmg * shots) / st.interval,
@@ -346,7 +352,7 @@ export class Game {
       let score;
       if (tw.targeting === 'weak') score = -(e.hp + e.shield);
       else if (tw.targeting === 'strong') score = e.hp + e.shield;
-      else score = e.dist + (e.type === 'boss' ? 4 : 0);
+      else score = e.dist + (e.type === 'boss' ? 4 : e.type === 'finalboss' ? 8 : 0);
       if (score > bestScore) {
         bestScore = score;
         best = e;
@@ -501,7 +507,7 @@ export class Game {
       const tgt = this.enemies.find((e) => e.id === p.targetId && !e.dead);
       if (tgt) {
         p.tx = tgt.x;
-        p.ty = tgt.y - (tgt.type === 'boss' ? 8 : 2);
+        p.ty = tgt.y - (tgt.type === 'boss' || tgt.type === 'finalboss' ? 8 : 2);
       }
       const dx = p.tx - p.x;
       const dy = p.ty - p.y;
@@ -578,16 +584,21 @@ export class Game {
     if (e.dead) return;
     e.dead = true;
     const d = ENEMIES[e.type];
+    const isBoss = e.type === 'boss' || e.type === 'finalboss';
     this.gold += d.gold;
     this.stats.earned += d.gold;
     this.stats.kills += 1;
-    this.burst(e.x, e.y, d.color, e.type === 'boss' ? 26 : 10, e.type === 'boss' ? 200 : 110);
+    this.burst(e.x, e.y, d.color, isBoss ? 26 : 10, isBoss ? 200 : 110);
     this.rings.push({ x: e.x, y: e.y, r: 4, maxR: e.r + 18, life: 0.32, maxLife: 0.32, color: d.dark, width: 3 });
     this.pushText(e.x, e.y - e.r - 14, `+${d.gold}`, '#f5c542', 12);
-    if (e.type === 'boss') {
+    if (isBoss) {
       sfx('boss_down');
-      this.shake = 8;
-      this.toast('대왕 슬라임 처치! +150G', '#e0a020');
+      this.shake = e.type === 'finalboss' ? 12 : 8;
+      this.toast(`${d.name} 처치! +${d.gold}G`, e.type === 'finalboss' ? '#8b5cd6' : '#e0a020');
+      if (e.type === 'finalboss') {
+        this.rings.push({ x: e.x, y: e.y, r: 8, maxR: 160, life: 0.8, maxLife: 0.8, color: '#d9c6ff', width: 8 });
+        this.burst(e.x, e.y, '#e6d8ff', 30, 230);
+      }
     } else {
       sfx('kill');
     }
