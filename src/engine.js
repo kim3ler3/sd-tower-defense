@@ -1,4 +1,5 @@
 import { FIELD, TOWERS, ENEMIES, SKILLS } from './data.js';
+import { sfx } from './audio.js';
 
 let uid = 1;
 const TARGET_MODES = ['first', 'weak', 'strong'];
@@ -125,6 +126,7 @@ export class Game {
     this.phase = 'fight';
     this.nextTimer = 0;
     this.spawnsDone = false;
+    sfx('wave');
     return bonus;
   }
 
@@ -288,6 +290,7 @@ export class Game {
         this.lives -= d.lives;
         this.stats.leaked += 1;
         this.redFlash = 1;
+        sfx('leak');
         this.shake = Math.max(this.shake, 4);
         this.pushText(FIELD.w - 40, FIELD.h - 40, `-${d.lives}`, '#ff6b81', 18);
         this.burst(e.x, e.y, '#ff9aa8', 8, 90);
@@ -400,6 +403,7 @@ export class Game {
       }
       this.burst(sx, sy, def.color, shots > 1 ? 2 : 3, 40);
     }
+    sfx(`fire:${def.proj}`);
   }
 
   updateProjectiles(dt) {
@@ -429,6 +433,7 @@ export class Game {
   }
 
   impact(p, tgt) {
+    sfx(`hit:${p.kind}`);
     const hitList = [];
     if (p.splash > 0) {
       for (const e of this.enemies) {
@@ -491,8 +496,11 @@ export class Game {
     this.rings.push({ x: e.x, y: e.y, r: 4, maxR: e.r + 18, life: 0.32, maxLife: 0.32, color: d.dark, width: 3 });
     this.pushText(e.x, e.y - e.r - 14, `+${d.gold}`, '#f5c542', 12);
     if (e.type === 'boss') {
+      sfx('boss_down');
       this.shake = 8;
       this.toast('대왕 슬라임 처치! +150G', '#e0a020');
+    } else {
+      sfx('kill');
     }
     this.enemies = this.enemies.filter((x) => x !== e);
   }
@@ -515,6 +523,7 @@ export class Game {
         this.burst(fx.x, fx.y, '#ffc46b', 24, 210);
         this.shake = 7;
         this.frostFlash = 0;
+        sfx('meteor');
       }
     }
     this.effects = this.effects.filter((fx) => (fx.kind === 'meteor' ? fx.t < 1.1 : fx.t < fx.life));
@@ -612,6 +621,7 @@ export class Game {
     this.burst(tw.x, tw.y, def.color, 12, 90);
     this.selectedSlot = -1;
     this.selectedTower = -1;
+    sfx('build');
     return true;
   }
 
@@ -632,6 +642,7 @@ export class Game {
     this.rings.push({ x: tw.x, y: tw.y, r: 4, maxR: 40, life: 0.5, maxLife: 0.5, color: '#ffd166', width: 5 });
     this.burst(tw.x, tw.y - 10, '#ffe08a', 16, 120);
     this.toast(`${def.name} Lv.${tw.level + 1} 강화!`, '#c98a1a');
+    sfx('upgrade');
     return true;
   }
 
@@ -672,6 +683,7 @@ export class Game {
     this.burst(tw.x, tw.y - 8, '#ffe08a', 26, 160);
     this.burst(tw.x, tw.y - 8, def.color, 16, 120);
     this.toast(`${def.name} 진화! ${def.evolve.effect}`, '#b9791a');
+    sfx('evolve');
     return true;
   }
 
@@ -689,6 +701,7 @@ export class Game {
     this.towers[slotIdx] = null;
     this.burst(tw.x, tw.y, '#ffd9a0', 10, 80);
     this.toast(`타워 판매 +${refund}G`, '#b98a3a');
+    sfx('sell');
     if (this.selectedTower === slotIdx) this.selectedTower = -1;
     return true;
   }
@@ -717,6 +730,7 @@ export class Game {
     this.skills.meteor.left = SKILLS.meteor.cd;
     this.effects.push({ kind: 'meteor', x, y, t: 0, done: false });
     this.toast('별똥별!', '#e08a2a');
+    sfx('meteor_cast');
     this.aimSkill = null;
     this.aimPoint = null;
     return true;
@@ -733,6 +747,7 @@ export class Game {
     this.rings.push({ x: FIELD.w / 2, y: FIELD.h / 2, r: 10, maxR: 520, life: 0.8, maxLife: 0.8, color: '#a9dcff', width: 8 });
     this.burst(FIELD.w / 2, FIELD.h / 2, '#bfe9ff', 26, 260);
     this.toast('얼음 마법! 모든 적 빙결', '#3f8fc4');
+    sfx('freeze');
     return true;
   }
 
@@ -743,6 +758,7 @@ export class Game {
     this.phase = 'done';
     const stars = result === 'victory' ? (this.lives >= this.maxLives * 0.75 ? 3 : this.lives >= this.maxLives * 0.4 ? 2 : 1) : 0;
     this.stars = stars;
+    sfx(result === 'victory' ? 'victory' : 'defeat');
     this.onEnd(result, {
       stars,
       lives: this.lives,

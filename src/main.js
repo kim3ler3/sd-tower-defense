@@ -2,6 +2,7 @@ import './style.css';
 import { STAGES, TOWERS, ENEMIES, SKILLS, TOWER_ORDER, ENEMY_ORDER, FIELD } from './data.js';
 import { Game, TARGET_LABEL } from './engine.js';
 import { createBackground, drawGame, drawMiniMap, drawEnemyIcon } from './render.js';
+import { playMusic, stopMusic, duckMusic, sfx, toggleMuted, isMuted, onMuteChange, audioDebug, resetDebugPlays } from './audio.js';
 
 const app = document.getElementById('app');
 
@@ -18,6 +19,8 @@ const I = {
   pause: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.6" height="14" rx="1.8" fill="currentColor"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.8" fill="currentColor"/></svg>`,
   play: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 5.6l10 6.4-10 6.4z" fill="currentColor"/></svg>`,
   close: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  soundOn: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.4h3.6L12 5.8v12.4L7.6 14.6H4z" fill="currentColor"/><path d="M15.4 8.7a4.9 4.9 0 010 6.6M18 6.1a8.4 8.4 0 010 11.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
+  soundOff: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.4h3.6L12 5.8v12.4L7.6 14.6H4z" fill="currentColor"/><path d="M15.6 9.5l4.8 5M20.4 9.5l-4.8 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
   star: (on) =>
     `<svg class="star-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.7 5.4 6 .9-4.35 4.2 1.03 6L12 17.05 6.62 19.9l1.03-6L3.3 9.7l6-.9z" fill="${on ? '#ffcf5c' : '#e3d8c8'}" stroke="${on ? '#e2a93a' : '#d6cabb'}" stroke-width="1.5"/></svg>`,
   diff: (n) => [1, 2, 3].map((i) => `<svg class="diff-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.7 5.4 6 .9-4.35 4.2 1.03 6L12 17.05 6.62 19.9l1.03-6L3.3 9.7l6-.9z" fill="${i <= n ? '#ffcf5c' : '#ece2d4'}" stroke="${i <= n ? '#e2a93a' : '#ddd0be'}" stroke-width="1.4"/></svg>`).join(''),
@@ -81,7 +84,7 @@ app.innerHTML = `
       </div>
       <div class="home-note">
         <b>뽑기, 랜덤 없음</b> | 배치와 타이밍, 타워 상성으로만 승부해요<br>
-        프로토타입 v0.2 | 스테이지 3종, 웨이브 10, 진화
+        프로토타입 v0.3 | 스테이지 3종, 웨이브 10, 진화, 사운드
       </div>
     </div>
   </section>
@@ -98,6 +101,7 @@ app.innerHTML = `
     <div class="topbar">
       <button class="icon-btn" id="btn-back">${I.back}</button>
       <div class="stage-title"><b id="stage-name">푸른 초원</b><small id="stage-sub">STAGE 1 / S자 길</small></div>
+      <button class="icon-btn" id="btn-mute-game" type="button" aria-label="소리 끄기">${I.soundOn}</button>
       <button class="icon-btn" id="btn-pause">${I.pause}</button>
     </div>
     <div class="statusbar">
@@ -230,10 +234,13 @@ app.innerHTML = `
       <div class="modal-btns">
         <button class="btn-primary" id="btn-resume">계속하기</button>
         <button class="btn-ghost" id="btn-restart">다시 시작</button>
+        <button class="btn-ghost" id="btn-mute-pause" type="button">소리 끄기</button>
         <button class="btn-ghost" id="btn-quit">스테이지 선택</button>
       </div>
     </div>
   </div>
+
+  <button class="mute-fab" id="btn-mute" type="button" aria-label="소리 끄기">${I.soundOn}</button>
 `;
 
 // ---------- 화면 ----------
@@ -242,6 +249,16 @@ function showScreen(name) {
   screens.forEach((s) => {
     document.getElementById(`screen-${s}`).classList.toggle('active', s === name);
   });
+  // 화면에 맞는 BGM (로비/스테이지 선택 · 전투)
+  const inGame = name === 'game';
+  const fab = document.getElementById('btn-mute');
+  if (fab) fab.classList.toggle('hidden', inGame);
+  if (inGame) {
+    playMusic('battle');
+    duckMusic(false);
+  } else {
+    playMusic('lobby');
+  }
 }
 
 function fit() {
@@ -688,6 +705,8 @@ document.getElementById('ts-sell').addEventListener('click', () => {
 // ---------- 결과 / 일시정지 ----------
 function showResult(result, stats) {
   resultShown = true;
+  stopMusic(0.9);
+  duckMusic(false);
   const overlay = document.getElementById('overlay-result');
   const stage = STAGES[stageIndex];
   const win = result === 'victory';
@@ -726,11 +745,13 @@ function openPause() {
   if (!game || game.finished) return;
   game.paused = true;
   pauseShown = true;
+  duckMusic(true);
   pauseOverlay.classList.add('open');
 }
 function closePause() {
   if (game) game.paused = false;
   pauseShown = false;
+  duckMusic(false);
   pauseOverlay.classList.remove('open');
 }
 document.getElementById('btn-pause').addEventListener('click', openPause);
@@ -755,6 +776,7 @@ document.getElementById('btn-codex-game').addEventListener('click', () => {
     game.paused = true;
     game.resumeAfterCodex = true;
   }
+  duckMusic(true);
   showScreen('codex');
   codexReturnTo = 'game';
 });
@@ -769,6 +791,46 @@ document.querySelectorAll('[data-back]').forEach((btn) => {
     codexReturnTo = null;
     showScreen(btn.dataset.back);
   });
+});
+
+// ---------- 사운드 토글 ----------
+function updateMuteUI() {
+  const m = isMuted();
+  ['btn-mute', 'btn-mute-game'].forEach((id) => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.innerHTML = m ? I.soundOff : I.soundOn;
+    b.classList.toggle('muted', m);
+    b.setAttribute('aria-label', m ? '소리 켜기' : '소리 끄기');
+  });
+  const p = document.getElementById('btn-mute-pause');
+  if (p) {
+    p.textContent = m ? '소리 켜기' : '소리 끄기';
+    p.classList.toggle('muted', m);
+  }
+}
+
+function handleMuteClick() {
+  const wasMuted = isMuted();
+  const nowMuted = toggleMuted();
+  // 소리를 켤 때는 짧은 확인음으로 바로 들리게 한다.
+  if (wasMuted && !nowMuted) setTimeout(() => sfx('click'), 70);
+}
+
+['btn-mute', 'btn-mute-game', 'btn-mute-pause'].forEach((id) => {
+  const b = document.getElementById(id);
+  if (b) b.addEventListener('click', handleMuteClick);
+});
+onMuteChange(updateMuteUI);
+updateMuteUI();
+
+// 특수 효과음이 따로 있는 버튼을 뺀 나머지 버튼은 가벼운 클릭음을 낸다.
+document.addEventListener('click', (ev) => {
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+  if (!btn) return;
+  if (btn.id && btn.id.startsWith('btn-mute')) return;
+  if (btn.matches('#ts-up, #ts-evolve, #ts-sell, [data-build], #btn-rush, #skill-meteor, #skill-freeze')) return;
+  sfx('click');
 });
 
 // 테스트/디버그용 훅 (로컬 프로토타입)
@@ -789,6 +851,10 @@ window.__sdtd = {
   drawOnce() {
     drawGame(fctx, game, bg, performance.now() / 1000, dpr);
   },
+  audio: audioDebug,
+  audioReset: resetDebugPlays,
+  audioSfx: sfx,
+  audioToggle: toggleMuted,
 };
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {

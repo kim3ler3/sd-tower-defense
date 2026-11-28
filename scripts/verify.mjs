@@ -37,8 +37,11 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const browserPath = await chromium.executablePath();
+const libDir = path.join(path.dirname(browserPath), 'lib');
 const browser = await puppeteer.launch({
-  executablePath: await chromium.executablePath(),
+  executablePath: browserPath,
+  env: { ...process.env, LD_LIBRARY_PATH: [libDir, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') },
   args: [...chromium.args, '--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none'],
   headless: 'shell',
   defaultViewport: { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
