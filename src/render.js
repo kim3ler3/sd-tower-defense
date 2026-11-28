@@ -793,9 +793,10 @@ function drawHero(ctx, tw, t, selected, th) {
 const ENEMY_H = { fallen: 34, goatman: 42, skeleton: 40, cow: 58, andariel: 74, diablo: 86 };
 
 function drawHpBar(ctx, e) {
-  const w = Math.max(26, e.r * 2.3);
+  const w = Math.max(24, Math.min(58, e.r * 2));
   const x = -w / 2;
-  const y = -e.r - 20;
+  // 체력바는 스프라이트 위쪽에 놓아 보스 그림을 가리지 않게 한다.
+  const y = -((ENEMY_H[e.type] || 30) + 8);
   ctx.fillStyle = 'rgba(8,6,5,0.75)';
   rr(ctx, x - 2, y - 2, w + 4, 8, 4);
   ctx.fill();
