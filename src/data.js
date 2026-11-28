@@ -347,7 +347,7 @@ export const ACTS = [
     pathName: '모래 사원 길',
     theme: 'act2',
     weather: 'sand',
-    tagline: '모래바람이 삼킨 사원 길, 두 갈래가 하나로 모인다',
+    tagline: '모래바람이 삼킨 두 갈래 고대 길, 하나로 모인다',
     hpMul: 1.4,
     goldMul: 1.15,
     startGold: 300,
