@@ -670,6 +670,12 @@ const codex = await page.evaluate(() => ({
 check('도감 "보석 5종" 카드 5개', codex.gemCards === 5 && codex.text.includes('보석 5종'), `${codex.gemCards}개`);
 check('도감 "5강화 후 진화 · 진화 후 5강화" 안내', codex.text.includes('Lv.1 → Lv.5') && codex.text.includes('진화 Lv.1 → Lv.5'), codex.text.slice(0, 200));
 await shot('13-codex-gems');
+await page.evaluate(() => {
+  const el = document.querySelector('.gem-legend');
+  if (el) el.scrollIntoView({ block: 'center' });
+});
+await sleep(250);
+await shot('13b-codex-gems-scroll');
 await page.evaluate(() => window.__sdtd.showScreen('howto'));
 await sleep(200);
 const howto = await page.evaluate(() => document.getElementById('screen-howto').innerText.replace(/\s+/g, ' '));
@@ -677,6 +683,13 @@ check('도움말 "Lv.1 → Lv.5(MAX)까지 5강화"', howto.includes('Lv.1 → L
 check('도움말 "티리얼은 450G"', howto.includes('450G'), howto.includes('450G') ? 'ok' : 'missing');
 check('도움말 보석 소켓 안내', howto.includes('소켓') && howto.includes('루비'), howto.slice(0, 80));
 await shot('14-howto-5levels');
+await page.evaluate(() => {
+  const steps = [...document.querySelectorAll('.howto-step')];
+  const el = steps.find((s) => s.innerText.includes('보석'));
+  if (el) el.scrollIntoView({ block: 'center' });
+});
+await sleep(250);
+await shot('14b-howto-gems');
 
 // ================= 9) 레이아웃 넘침 0px =================
 await restart();
