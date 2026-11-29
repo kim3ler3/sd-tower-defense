@@ -997,6 +997,8 @@ const ENEMY_H = {
   fallen: 34, goatman: 42, skeleton: 40, cow: 58,
   zombie: 44, scarab: 30, flayer: 36, venomlord: 56, deathlord: 62,
   andariel: 74, duriel: 80, mephisto: 82, diablo: 86, baal: 92,
+  // v2.2: 헬카우 젖소 몹·카우 킹
+  cowFast: 50, cowHorde: 38, cowChamp: 68, cowKing: 96,
 };
 
 function drawHpBar(ctx, e) {
@@ -2033,7 +2035,17 @@ export function drawEnemyIcon(canvas, type) {
   const d = ENEMIES[type];
   if (!d) return;
   const img = assetImage(d.icon);
-  const h = type === 'baal' || type === 'diablo' ? 36 : type === 'mephisto' ? 35 : type === 'duriel' ? 34 : type === 'andariel' ? 33 : type === 'cow' || type === 'deathlord' ? 30 : type === 'venomlord' ? 28 : 26;
+  const h =
+    type === 'cowKing' ? 37
+      : type === 'baal' || type === 'diablo' ? 36
+        : type === 'cowChamp' ? 33
+          : type === 'mephisto' ? 35
+            : type === 'duriel' ? 34
+              : type === 'andariel' ? 33
+                : type === 'cow' || type === 'cowFast' || type === 'deathlord' ? 30
+                  : type === 'venomlord' ? 28
+                    : type === 'cowHorde' ? 24
+                      : 26;
   if (imgReady(img)) {
     ctx.drawImage(img, (40 - h) / 2, 40 - h - 2, h, h);
   } else {

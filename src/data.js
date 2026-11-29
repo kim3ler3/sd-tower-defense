@@ -3,7 +3,9 @@ import { MAPS, SLOT_COUNT as MAP_SLOT_COUNT } from './maps.js';
 // v2.1: 배치 슬롯 수(맵마다 45개)
 export const SLOT_COUNT = MAP_SLOT_COUNT;
 
-// 디아블로 II 타워 디펜스 v2.1 — 모든 수치·스테이지 데이터. 난수 없음(운빨 0%) — 모든 값은 고정이다.
+// 디아블로 II 타워 디펜스 v2.2 — 모든 수치·스테이지 데이터. 난수 없음(운빨 0%) — 모든 값은 고정이다.
+// v2.2: 헬카우 모드는 젖소 몹만(지옥 젖소·광란 젖소·새끼 젖소·광폭 젖소) + 10웨이브마다 카우 킹 보스
+// v2.1: 맵 1.5배(585×900) · 티리얼 5스킬 · 헬카우 생명 30·무제한 웨이브 · 슬롯 45개
 // v2.0: 티리얼(스페셜 영웅) · 30웨이브 · 이지/노말/하드 · 악마 12종 · 슬롯 15개 · 헬카우 모드
 
 // v2.1: 맵을 1.5배 확장했다. 화면상 크기·속도·사거리·타이밍이 그대로 보이도록
@@ -226,11 +228,15 @@ export const HEROES = {
 };
 
 // ---------------- 악마 14종 (v1.0 6종 + 신규 8종) ----------------
+// v2.2: 헬카우 모드 전용 젖소 4종(지옥 젖소·광란 젖소·새끼 젖소·광폭 젖소) + 카우 킹 보스를 더했다.
 export const ENEMY_ORDER = [
-  'fallen', 'goatman', 'skeleton', 'cow',
+  'fallen', 'goatman', 'skeleton', 'cow', 'cowFast', 'cowHorde', 'cowChamp',
   'zombie', 'scarab', 'flayer', 'venomlord', 'deathlord',
-  'andariel', 'duriel', 'mephisto', 'diablo', 'baal',
+  'andariel', 'duriel', 'mephisto', 'diablo', 'baal', 'cowKing',
 ];
+
+// 헬카우 모드 전용 몹 — 위 세 스프라이트만 쓴다(악마 스프라이트 없음).
+export const HELLCOW_MOB_TYPES = ['cow', 'cowFast', 'cowHorde', 'cowChamp', 'cowKing'];
 
 export const ENEMIES = {
   fallen: {
@@ -274,7 +280,8 @@ export const ENEMIES = {
     note: '물리 저항 55% — 마법·원소·신성 피해가 효과적',
   },
   cow: {
-    name: '지옥소',
+    name: '지옥 젖소',
+    en: 'Hell Bovine',
     icon: A('mob-cow.png'),
     hp: 870,
     speed: 25,
@@ -286,6 +293,51 @@ export const ENEMIES = {
     color: '#a1704c',
     dark: '#5f3a24',
     note: '카우방의 묵직한 거인 · 물리 저항 20% · 빙결·둔화 저항 60%',
+  },
+  // ---- v2.2 헬카우 모드 젖소 무리 (모두 mob-cow.png / mob-cow-champion.png 사용) ----
+  cowFast: {
+    name: '광란 젖소',
+    en: 'Frenzied Bovine',
+    icon: A('mob-cow.png'),
+    hp: 420,
+    speed: 80,
+    gold: 13,
+    r: 16,
+    armor: 0,
+    res: { slow: 0.25 },
+    lives: 1,
+    color: '#c88a5a',
+    dark: '#7a4a24',
+    note: '피에 미친 젖소 · 가장 빠르게 달려든다(둔화 저항 25%)',
+  },
+  cowHorde: {
+    name: '새끼 젖소',
+    en: 'Bovine Calf',
+    icon: A('mob-cow.png'),
+    hp: 290,
+    speed: 54,
+    gold: 10,
+    r: 12,
+    armor: 0,
+    lives: 1,
+    color: '#b99a72',
+    dark: '#6d5636',
+    note: '무리로 떼지어 몰려오는 어린 젖소 · 수로 밀어붙인다',
+  },
+  cowChamp: {
+    name: '광폭 젖소',
+    en: 'Bovine Champion',
+    icon: A('mob-cow-champion.png'),
+    hp: 2100,
+    speed: 32,
+    gold: 55,
+    r: 23,
+    armor: 0.3,
+    res: { magic: 0.25, slow: 0.4 },
+    lives: 2,
+    color: '#9a7a5c',
+    dark: '#4b3524',
+    note: '중갑을 두른 젖소 정예 · 물리 저항 30% · 마법 저항 25% · 하트 2개',
   },
   zombie: {
     name: '좀비',
@@ -419,6 +471,23 @@ export const ENEMIES = {
     crown: true,
     aura: { type: 'fire', radius: 118, haste: 0.25, interval: 1.2, color: '#e2652a' },
   },
+  cowKing: {
+    name: '카우 킹',
+    en: 'The Cow King',
+    icon: A('boss-cow-king.png'),
+    hp: 3400,
+    speed: 24,
+    gold: 220,
+    r: 30,
+    armor: 0.35,
+    res: { freeze: 0.4, slow: 0.4 },
+    lives: 5,
+    color: '#c9a24a',
+    dark: '#5a4212',
+    note: '카우방의 군주 — 헬카우 10웨이브마다 등장 · 주변 젖소 떼를 광란으로 몰아넣는 가속 오라',
+    crown: true,
+    aura: { type: 'fire', radius: 100, haste: 0.18, interval: 1.3, color: '#ff8a4a' },
+  },
   baal: {
     name: '바알',
     icon: A('boss-baal.png'),
@@ -437,7 +506,7 @@ export const ENEMIES = {
 };
 
 /** 보스(최종) 판별 */
-export const BOSS_TYPES = new Set(['andariel', 'duriel', 'mephisto', 'diablo', 'baal']);
+export const BOSS_TYPES = new Set(['andariel', 'duriel', 'mephisto', 'diablo', 'baal', 'cowKing']);
 
 // ---------------- 맵 5단계: 디아블로 II Act 1 ~ Act 5 (각 30웨이브) ----------------
 export const WAVE_TOTAL = 30;
@@ -480,7 +549,7 @@ export const ACT_ELITES = {
   ],
   5: [
     { t: 'deathlord', name: '죽음의 군주', hpMul: 2.6, r: 24 },
-    { t: 'cow', name: '지옥소 대왕', hpMul: 2.6, r: 25 },
+    { t: 'cow', name: '카우 우두머리', hpMul: 2.6, r: 25 },
   ],
 };
 
@@ -711,43 +780,57 @@ export const HELLCOW_START_GOLD = 300;
 export const HELLCOW_LIVES = 30;
 export const HELLCOW_BOSS_EVERY = 10;
 
-const HELLCOW_POOLS = {
-  1: ['cow', 'fallen', 'goatman'],
-  2: ['cow', 'goatman', 'scarab', 'zombie'],
-  3: ['cow', 'flayer', 'skeleton', 'venomlord'],
-  4: ['cow', 'deathlord', 'venomlord', 'flayer'],
-  5: ['cow', 'deathlord', 'venomlord', 'skeleton', 'flayer'],
-};
+// v2.2: 헬카우 모드에는 악마가 나오지 않는다 — 지옥 젖소(Hell Bovine) 무리와
+// 10웨이브마다 등장하는 카우 킹(The Cow King)뿐이다.
+export const HELLCOW_BOSS_NAME = '카우 킹 (The Cow King)';
 
 /** 무한 웨이브 n(1부터)의 10단위 배율 — 10웨이브를 넘길 때마다 ×1.3 */
 export const hellCowWaveMul = (n) => Math.pow(HELLCOW_RATIO, Math.floor((n - 1) / HELLCOW_BOSS_EVERY));
 
-/** 헬카우 n번째 웨이브(무한) 구성. 보스 웨이브는 n % 10 === 0. */
+/** 헬카우 n번째 웨이브(무한) 구성. 웨이브는 전부 젖소 몹이고, n % 10 === 0 웨이브에 카우 킹이 나온다. */
 export function hellCowWave(level, n) {
-  const pool = HELLCOW_POOLS[level] || HELLCOW_POOLS[5];
   const block = Math.floor((n - 1) / HELLCOW_BOSS_EVERY); // 0, 1, 2…
-  const step = n % HELLCOW_BOSS_EVERY; // 1~9, 0(보스)
-  const heavy = pool[Math.min(pool.length - 1, 2 + (n % 2))];
+  const step = n % HELLCOW_BOSS_EVERY; // 1~9, 0(카우 킹)
   const groups = [
-    { t: 'cow', n: 2 + level + Math.floor(n / 4) + block, gap: Math.max(1.1, 1.9 - n * 0.015) },
+    // ① 지옥 젖소(일반) — 느리지만 묵직한 주력
+    { t: 'cow', n: 2 + level + Math.floor(n / 4) + block, gap: Math.max(1.0, 1.85 - n * 0.012) },
   ];
-  if (n >= 2) groups.push({ t: pool[1], n: 4 + level + (n % 3) * 2 + block * 2, gap: 0.85, at: 2 });
-  if (n >= 4) groups.push({ t: heavy, n: 1 + level + Math.floor(block / 2), gap: 1.4, at: 5 });
+  if (n >= 2) {
+    // ② 광란 젖소(빠른) — 얇지만 무섭게 빠르다
+    groups.push({ t: 'cowFast', n: 3 + level + (n % 3) * 2 + block * 2, gap: Math.max(0.62, 1.15 - n * 0.01), at: 2 });
+  }
+  if (n >= 3) {
+    // ③ 새끼 젖소(무리) — 수로 밀어붙인다
+    groups.push({ t: 'cowHorde', n: 4 + level * 2 + Math.floor(n / 2) + block * 2, gap: 0.5, at: 3.5 });
+  }
+  if (n >= 6) {
+    // ④ 광폭 젖소(정예) — 튼튼하고 저항이 높다
+    groups.push({
+      t: 'cowChamp',
+      n: 1 + Math.floor(block / 2) + (level >= 4 ? 1 : 0),
+      gap: 1.5,
+      at: 6,
+      elite: true,
+      name: '광폭 젖소',
+      hpMul: 2.4 + level * 0.15,
+      rMul: 1.18,
+    });
+  }
   if (step === 0) {
-    // 10 · 20 · 30 · 40… 지옥소 대왕 + 호위 무리
+    // 10 · 20 · 30 · 40… 카우 킹 + 호위 젖소 떼
     groups.unshift({
-      t: 'cow',
+      t: 'cowKing',
       n: 1,
       gap: 0,
       at: 1,
       elite: true,
       boss: true,
-      name: '지옥소 대왕',
+      name: HELLCOW_BOSS_NAME,
       hpMul: 2.2 + level * 0.25 + block * 0.9,
-      rMul: 1.3,
+      rMul: 1.34,
     });
-    groups.push({ t: pool[1], n: 6 + level * 2 + block * 3, gap: 0.6, at: 5 });
-    groups.push({ t: pool[pool.length - 1], n: 2 + level + block, gap: 1.5, at: 8 });
+    groups.push({ t: 'cowFast', n: 6 + level * 2 + block * 3, gap: 0.55, at: 5 });
+    groups.push({ t: 'cowHorde', n: 8 + level * 2 + block * 4, gap: 0.45, at: 8 });
   }
   return groups;
 }
@@ -756,8 +839,8 @@ export const HELLCOW = [
   {
     level: 1,
     name: '핏빛 목초지',
-    boss: 'cow',
-    bossName: '지옥소 대왕',
+    boss: 'cowKing',
+    bossName: HELLCOW_BOSS_NAME,
     ratio: HELLCOW_STEPS[0],
     hpMul: HELLCOW_STEPS[0],
     goldMul: 1.1,
@@ -765,8 +848,8 @@ export const HELLCOW = [
   {
     level: 2,
     name: '모래 사원의 광란',
-    boss: 'cow',
-    bossName: '지옥소 대왕',
+    boss: 'cowKing',
+    bossName: HELLCOW_BOSS_NAME,
     ratio: HELLCOW_STEPS[1],
     hpMul: HELLCOW_STEPS[1],
     goldMul: 1.2,
@@ -774,8 +857,8 @@ export const HELLCOW = [
   {
     level: 3,
     name: '늪지의 카우 군단',
-    boss: 'cow',
-    bossName: '지옥소 대왕',
+    boss: 'cowKing',
+    bossName: HELLCOW_BOSS_NAME,
     ratio: HELLCOW_STEPS[2],
     hpMul: HELLCOW_STEPS[2],
     goldMul: 1.3,
@@ -783,8 +866,8 @@ export const HELLCOW = [
   {
     level: 4,
     name: '용암 카우방',
-    boss: 'cow',
-    bossName: '지옥소 대왕',
+    boss: 'cowKing',
+    bossName: HELLCOW_BOSS_NAME,
     ratio: HELLCOW_STEPS[3],
     hpMul: HELLCOW_STEPS[3],
     goldMul: 1.45,
@@ -792,8 +875,8 @@ export const HELLCOW = [
   {
     level: 5,
     name: '세계석 카우 지옥',
-    boss: 'cow',
-    bossName: '지옥소 대왕',
+    boss: 'cowKing',
+    bossName: HELLCOW_BOSS_NAME,
     ratio: HELLCOW_STEPS[4],
     hpMul: HELLCOW_STEPS[4],
     goldMul: 1.6,

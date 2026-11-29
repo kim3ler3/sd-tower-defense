@@ -432,8 +432,10 @@ export class Game {
       const ti = Math.min(tiers.length - 1, Math.max(0, (tw.evoLevel || 1) - 1));
       st = { ...base, ...tiers[ti] };
     }
+    // 영구 강화(최대 10강 · +10%씩) + 돌파(최대 10돌파 · +20%씩) 배율는 계정이 넘겨준 값(1 + 강화×0.10 + 돌파×0.20)을
+    // 기본 공격력뿐 아니라 파편·해머·블리자드 같은 스킬 피해 수치에도 똑같이 곱한다(모든 피해가 정확히 같은 배율로 세진다).
     const mul = typeof this.dmgMul === 'function' ? this.dmgMul(tw.type) : 1;
-    if (mul !== 1) st = { ...st, dmg: st.dmg * mul };
+    if (mul !== 1) st = scaleDamage(st, mul);
     // 인접 시너지: 마법·물리 피해 배율 + 공격속도
     const syn = this.synergyOf(tw.slot);
     if (syn.dmg !== 1) st = scaleDamage(st, syn.dmg);

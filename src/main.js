@@ -29,7 +29,7 @@ import {
 import { Game, TARGET_LABEL } from './engine.js';
 import { createBackground, drawGame, drawMiniMap, drawEnemyIcon, preloadAssets } from './render.js';
 import { playMusic, stopMusic, duckMusic, sfx, toggleMuted, isMuted, onMuteChange, audioDebug, resetDebugPlays } from './audio.js';
-import { account, CLEAR_REWARD, UPGRADE_COST, UPGRADE_STEP } from './account.js';
+import { account, CLEAR_REWARD, UPGRADE_COST, UPGRADE_STEP, MAX_UPGRADE_LEVEL, MAX_BREAKTHROUGH, BREAKTHROUGH_COST, BREAKTHROUGH_ESSENCE, ESSENCE_NAME } from './account.js';
 
 const app = document.getElementById('app');
 
@@ -57,6 +57,7 @@ const I = {
   cow: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 8.4c0-2 1.2-3.4 2.6-3.4 1.1 0 1.9.8 2.2 1.8h6c.3-1 1.1-1.8 2.2-1.8 1.4 0 2.6 1.4 2.6 3.4 0 1.6-.8 2.6-1.8 3.1.6 1 1 2.2 1 3.6 0 3.3-2.9 5.9-6.5 5.9h-2.1c-3.6 0-6.5-2.6-6.5-5.9 0-1.4.4-2.6 1-3.6-1-.5-1.8-1.5-1.8-3.1z" fill="#8e1d22" stroke="#e0864a" stroke-width="1.3"/><path d="M9 6.8h6" stroke="#f4dcc0" stroke-width="2" stroke-linecap="round"/><circle cx="9.4" cy="12.6" r="1.5" fill="#f4dcc0"/><circle cx="14.6" cy="12.6" r="1.5" fill="#f4dcc0"/><path d="M9.6 17h4.8" stroke="#f4dcc0" stroke-width="1.6" stroke-linecap="round"/></svg>`,
   key: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.2" cy="8.2" r="4.2" fill="none" stroke="#e8c46a" stroke-width="2"/><path d="M11.4 11.4l8 8M16.4 16.4l2.2-2.2M14 14l2-2" stroke="#e8c46a" stroke-width="2" stroke-linecap="round"/></svg>`,
   crown: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16l-1.4-9-4.2 3.4L12 5.4 9.6 12.4 5.4 9z" fill="#e8c46a" stroke="#7d5c1c" stroke-width="1.3"/><path d="M4.6 19.6h14.8" stroke="#7d5c1c" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  essence: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4l6.2 6.2-6.2 13-6.2-13z" fill="#8fd8ff" stroke="#2f6f9a" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.8 8.6h12.4M12 2.4v19.2" stroke="#eaf9ff" stroke-width="0.9" opacity="0.85"/></svg>`,
 };
 
 const fmtNum = (n) => (Math.round(n * 10) / 10).toString();
@@ -66,7 +67,7 @@ const josa = (word) => {
   const hasBatchim = ch >= 0xac00 && ch <= 0xd7a3 ? (ch - 0xac00) % 28 !== 0 : true;
   return hasBatchim ? '을' : '를';
 };
-const pctText = (mul) => `+${Math.round((mul - 1) * 100)}%`;
+const pctText = (mul) => `+${Math.round((mul - 1) * 100).toLocaleString('ko-KR')}%`;
 
 function heroTrait(d) {
   if (d.attack === 'multishot') return `${d.levels[2].shots}발 부채꼴`;
@@ -106,7 +107,7 @@ const dexRows = (list, kind) =>
       <div class="dex-row${kind === 'hero' && d.special ? ' special' : ''}${kind === 'enemy' && d.crown ? ' boss' : ''}">
         <div class="dex-thumb"><img src="${img}" alt="${d.name}"></div>
         <div class="dex-info">
-          <h4>${d.name}${kind === 'hero' ? `<span>${d.role}</span>` : ''}${d.special ? '<em class="sp-badge">스페셜</em>' : ''}${d.crown ? '<em class="boss-badge">보스</em>' : ''}</h4>
+          <h4>${d.name}${kind === 'hero' ? `<span>${d.role}</span>` : d.en ? `<span>${d.en}</span>` : ''}${d.special ? '<em class="sp-badge">스페셜</em>' : ''}${d.crown ? '<em class="boss-badge">보스</em>' : ''}</h4>
           <p>${kind === 'hero' ? d.desc : d.note}</p>
           <div class="dex-meta">${meta.filter(Boolean).map((m) => `<span>${m}</span>`).join('')}</div>
           ${kind === 'hero' ? `<p class="dex-evo"><b>★ ${d.skill}</b> → <b class="evo-name">${d.evolve.skill}</b> · ${d.evolve.effect}<br><i>${d.evolve.desc}</i><br><i>진화 후에도 Lv.1 → Lv.2 → Lv.3(MAX)까지 3단계 더 강화할 수 있어요.</i></p>` : ''}
@@ -120,7 +121,7 @@ const actBossLine = (id) => ENEMIES[ACT_BOSSES[id]].name;
 const codexHTML = () => `
   <div class="section-title">영웅 6종 (기본 5클래스 + 스페셜)</div>
   ${dexRows(HERO_ORDER, 'hero')}
-  <div class="section-title">악마 14종</div>
+  <div class="section-title">악마 · 젖소 ${ENEMY_ORDER.length}종</div>
   ${dexRows(ENEMY_ORDER, 'enemy')}
   <div class="section-title">ACT별 구성 (30웨이브)</div>
   ${STAGES.map(
@@ -155,7 +156,7 @@ const codexHTML = () => `
   <div class="section-title">헬카우 모드</div>
   <div class="info-card">
     <p><b>생명 ${HELLCOW_LIVES} · 무제한 웨이브</b> — 웨이브가 1, 2, 3… 끝없이 이어지고, 생명이 0이 되면 끝나요(결과창에 최고 도달 웨이브·획득 외부 금전 표시).</p>
-    <p>${HELLCOW_BOSS_EVERY}웨이브마다 <b class="boss-name">지옥소 대왕</b>이 등장하고, 그 구간을 넘길 때마다 <b>외부 금전 +${HELLCOW_CLEAR_GOLD}</b>이 즉시 누적돼요.</p>
+    <p>${HELLCOW_BOSS_EVERY}웨이브마다 <b class="boss-name">카우 킹 (The Cow King)</b>이 등장하고, 그 구간을 넘길 때마다 <b>외부 금전 +${HELLCOW_CLEAR_GOLD}</b>이 즉시 누적돼요.</p>
     <p>단계별 시작 배율 — ${HELLCOW.map((h) => `${h.level}단계 ×${h.ratio}`).join(' → ')} · 10웨이브마다 다시 <b>×1.3</b></p>
     <p class="dim">모든 맵·모드 시작 골드 <b>${HELLCOW_START_GOLD}G</b> 고정.</p>
   </div>
@@ -181,7 +182,7 @@ app.innerHTML = `
       <button class="big-btn" id="btn-start">ACT 선택하기 <span class="arrow">${I.play}</span></button>
       <button class="hellcow-btn" id="btn-hellcow">
         <span class="hc-ico">${I.cow}</span>
-        <span class="hc-txt"><b>헬카우 모드</b><small>생명 30 · 무제한 웨이브 · 10웨이브마다 +${HELLCOW_CLEAR_GOLD} 금전</small></span>
+        <span class="hc-txt"><b>헬카우 모드</b><small>생명 30 · 젖소 무리 · 10웨이브마다 카우 킹</small></span>
         <span class="hc-play">${I.play}</span>
       </button>
       <div class="row2">
@@ -195,7 +196,7 @@ app.innerHTML = `
       </div>
       <div class="home-note">
         <b>뽑기·랜덤 없음</b> | 배치와 타이밍, 피해 속성 상성으로만 승부해요<br>
-        v2.1 | ACT I~V × 웨이브 30 · 슬롯 ${SLOT_COUNT}개 · 시작 300G · 헬카우 생명 30/무제한 웨이브
+        v2.2 | ACT I~V × 웨이브 30 · 슬롯 ${SLOT_COUNT}개 · 시작 300G · 헬카우 젖소 무리·카우 킹 · 영구강화 10강·5돌파
       </div>
     </div>
   </section>
@@ -320,6 +321,7 @@ app.innerHTML = `
       <button class="icon-btn" data-back="home">${I.back}</button>
       <h2>영구 강화</h2>
       <div class="up-gold-pill">${I.coin}<b id="up-gold">0</b></div>
+      <div class="up-ess-pill" id="up-ess-pill">${I.essence}<b id="up-ess">0</b></div>
     </div>
     <div class="scroll-body" id="upgrade-body"></div>
   </section>
@@ -337,8 +339,8 @@ app.innerHTML = `
       <div class="howto-step"><div class="num">5</div><div><b>스킬은 타이밍이 전부</b><p><b>유성우</b>는 위치를 지정해 광역 피해, <b>빙결</b>은 모든 악마를 3.5초 얼려요. 쿨타임을 확인하세요.</p></div></div>
       <div class="howto-step"><div class="num">6</div><div><b>ACT I ~ ACT V, 각 30웨이브</b><p>30웨이브 피날레 대장 보스 — ACT I <b>안다리엘</b> → ACT II <b>듀리엘</b> → ACT III <b>메피스토</b> → ACT IV <b>디아블로</b> → ACT V <b>바알</b>. 10·20웨이브에는 해당 ACT의 <b>정예 보스</b>가 나와요. 시작 골드는 모든 맵·모드 <b>300G 고정</b>이라 첫 웨이브부터 티리얼(300G) 또는 기본 영웅 3기(90G×3)를 고를 수 있어요. 노말 클리어 <b>+10 / +20 / +30 / +40 / +50 금전</b>.</p></div></div>
       <div class="howto-step"><div class="num">7</div><div><b>난이도를 골라 도전해요</b><p>ACT를 고르면 <b>이지(체력 ×0.75) / 노말(×1.0) / 하드(×1.55)</b>를 선택해요. 클리어 금전은 이지 ×1, 노말 기본, 하드 ×1.5(<b>+15/+30/+45/+60/+75</b>)로 화면에 표시돼요.</p></div></div>
-      <div class="howto-step"><div class="num">8</div><div><b>헬카우 모드 — 생명 30 · 무제한 웨이브</b><p>홈의 <b>헬카우 모드</b>는 <b>생명 30</b>으로 시작해 웨이브가 <b>끝없이(1, 2, 3…)</b> 이어져요. 10웨이브마다 <b>지옥소 대왕</b>이 등장하고, 그 10단위 구간을 넘길 때마다 <b>외부 금전 +1</b>이 즉시 쌓여요. 생명이 0이 되면 끝나고 최고 도달 웨이브가 기록돼요. 단계마다 앞 단계보다 정확히 <b>1.3배</b> 강하고(×1.0 → ×1.3 → ×1.69 → ×2.197 → ×2.8561), 웨이브가 10단 넘어갈 때마다 다시 <b>1.3배</b>씩 강해져요.</p></div></div>
-      <div class="howto-step"><div class="num">9</div><div><b>영구 강화 · 운영자 코드</b><p>홈의 <b>영구 강화</b>에서 6영웅을 각각 <b>고정 30 금전</b>으로 강화하면 기본 공격력이 <b>+10%씩 영구히</b> 올라요(1강 110%, 2강 120%…). 영구 강화 화면의 <b>운영자 코드</b> 입력창에 코드를 넣고 적용을 누르면 <b>영구강화 금전 +1,000</b>이 누적 지급돼요(넣는 만큼 계속).</p></div></div>
+      <div class="howto-step"><div class="num">8</div><div><b>헬카우 모드 — 생명 30 · 무제한 웨이브</b><p>홈의 <b>헬카우 모드</b>는 <b>생명 30</b>으로 시작해 웨이브가 <b>끝없이(1, 2, 3…)</b> 이어져요. 웨이브마다 <b>지옥 젖소·광란 젖소·새끼 젖소</b> 떼가 몰려오고 6웨이브부터 정예 <b>광폭 젖소</b>가 섞이며, 10웨이브마다 <b>카우 킹 (The Cow King)</b>이 등장해요. 그 10단위 구간을 넘길 때마다 <b>외부 금전 +1</b>이 즉시 쌓여요. 생명이 0이 되면 끝나고 최고 도달 웨이브가 기록돼요. 단계마다 앞 단계보다 정확히 <b>1.3배</b> 강하고(×1.0 → ×1.3 → ×1.69 → ×2.197 → ×2.8561), 웨이브가 10단 넘어갈 때마다 다시 <b>1.3배</b>씩 강해져요.</p></div></div>
+      <div class="howto-step"><div class="num">9</div><div><b>영구 강화 10강 · 5돌파 · 운영자 코드</b><p>홈의 <b>영구 강화</b>에서 6영웅을 각각 <b>고정 30 금전</b>으로 강화하면 기본 공격력이 <b>+10%씩 영구히</b> 올라요(1강 110%, 2강 120%…). <b>최대 10강(+100%)</b>까지 되고, 10강을 찍으면 버튼이 <b>돌파 (+20%)</b>로 바뀌어요. 돌파 1회에는 <b>1,000금전 + 영혼의 정수 1개</b>가 들고, <b>최대 5돌파</b>까지 올려 <b>총 +200%(공격력 3배)</b>가 돼요. <b>영혼의 정수</b>는 <b>ACT I~V 어려움(하드)을 처음 클리어할 때마다 1개</b>(ACT별 1회, 최대 5개) 받아요. 영구 강화 화면의 <b>운영자 코드</b> 입력창에 코드를 넣고 적용을 누르면 <b>영구강화 금전 +1,000</b>이 누적 지급돼요(넣는 만큼 계속).</p></div></div>
       <div class="tip"><b>운빨 0%</b> — 뽑기, 치명타 확률, 랜덤 드롭이 없어요. 모든 피해량과 악마 구성이 고정이라, 배치와 업그레이드 순서, 스킬 타이밍만으로 승부가 갈려요. <b>추가 전략</b> — 인접 시너지 오라 · 조기 소환 보너스와 골드 이자(100G당 +5G, 최대 +25G) · 물리/마법/빙결 저항 · 영웅 이동 50G. <b>웨이브 스케일링</b> — 1~10웨이브는 ×1.0, 11웨이브부터 웨이브마다 체력 +10%·이동속도 +1.2%(30웨이브 = 체력 ×3.0, 이속 ×1.24). 배속 버튼은 1x → 2x → 3x → 4x로 돌아가요.</div>
     </div>
   </section>
@@ -355,6 +357,7 @@ app.innerHTML = `
         <div><small>획득 골드</small><b id="rs-gold">0</b></div>
       </div>
       <div class="result-money" id="result-money"></div>
+      <div class="result-essence" id="result-essence" hidden></div>
       <div class="modal-btns">
         <button class="btn-primary" id="btn-next">다음 ACT</button>
         <button class="btn-ghost" id="btn-retry">다시 도전</button>
@@ -518,7 +521,7 @@ function renderHellCowList() {
       <div class="hell-hero-ico">${I.cow}</div>
       <div>
         <b>헬카우 모드 · 생명 30 · 무제한 웨이브</b>
-        <p>생명 <b>30</b>으로 시작해 웨이브가 끝없이 이어져요. 10웨이브마다 <b>지옥소 대왕</b>이 등장하고, 10단위 구간을 넘길 때마다 <b>외부 금전 +${HELLCOW_CLEAR_GOLD}</b>이 즉시 쌓여요.</p>
+        <p>생명 <b>30</b>으로 시작해 웨이브가 끝없이 이어져요. 웨이브마다 <b>지옥 젖소</b>·<b>광란 젖소</b>·<b>새끼 젖소</b> 떼가 몰려오고, 6웨이브부터 정예 <b>광폭 젖소</b>가 섞여 나와요. 10웨이브마다 <b>카우 킹 (The Cow King)</b>이 등장하고, 10단위 구간을 넘길 때마다 <b>외부 금전 +${HELLCOW_CLEAR_GOLD}</b>이 즉시 쌓여요.</p>
       </div>
     </div>
     <div class="hell-reward">10웨이브 구간 돌파마다 <b>+${HELLCOW_CLEAR_GOLD} 금전</b> 즉시 누적 · 웨이브 무제한 · 시작 골드 ${HELLCOW_START_GOLD}G</div>
@@ -1177,11 +1180,12 @@ function renderAccountBar() {
   accountBar.classList.toggle('logged', st.loggedIn);
   if (st.loggedIn) {
     const totalUp = HERO_ORDER.reduce((n, id) => n + (st.upgrades[id] || 0), 0);
+    const totalBt = HERO_ORDER.reduce((n, id) => n + (st.breakthroughs[id] || 0), 0);
     accountBar.innerHTML = `
       <div class="ab-avatar">${I.user}</div>
       <div class="ab-txt">
         <b>${esc(st.id)}</b>
-        <small>클리어 ${st.clears}회 · 영구강화 ${totalUp}단계</small>
+        <small>클리어 ${st.clears}회 · 영구강화 ${totalUp}강 · 돌파 ${totalBt}</small>
       </div>
       <div class="ab-gold">${I.coin}<b>${st.gold}</b><small>금전</small></div>
       <button class="ab-logout" id="btn-logout" type="button">로그아웃</button>`;
@@ -1231,6 +1235,10 @@ function renderUpgrade() {
   const st = account.state();
   const goldEl = document.getElementById('up-gold');
   if (goldEl) goldEl.textContent = st.gold;
+  const essEl = document.getElementById('up-ess');
+  if (essEl) essEl.textContent = st.essence || 0;
+  const essPill = document.getElementById('up-ess-pill');
+  if (essPill) essPill.classList.toggle('empty', !(st.essence > 0));
   if (!upgradeBody) return;
   if (!st.loggedIn) {
     upgradeBody.innerHTML = `
@@ -1246,21 +1254,34 @@ function renderUpgrade() {
   const rows = HERO_ORDER.map((id) => {
     const def = HEROES[id];
     const lv = st.upgrades[id] || 0;
+    const bt = st.breakthroughs[id] || 0;
     const mul = account.multiplier(id);
     const base = def.levels[0].dmg;
     const now = base * mul;
-    const maxed = lv >= 10;
-    const poor = st.gold < UPGRADE_COST;
+    const maxed = lv >= MAX_UPGRADE_LEVEL && bt >= MAX_BREAKTHROUGH;
+    const canBreak = lv >= MAX_UPGRADE_LEVEL && !maxed;
+    const essence = st.essence || 0;
+    const essOk = essence >= BREAKTHROUGH_ESSENCE;
+    const cost = canBreak ? BREAKTHROUGH_COST : UPGRADE_COST;
+    const poor = st.gold < cost;
+    const btBlocked = canBreak && (!essOk || poor);
+    const lack = canBreak ? (!essOk ? ` · ${ESSENCE_NAME} 부족` : poor ? ' · 금전 부족' : '') : '';
+    const next = maxed
+      ? `MAX (${MAX_UPGRADE_LEVEL}강 · ${MAX_BREAKTHROUGH}돌파) — 더 올릴 수 없어요`
+      : canBreak
+        ? `다음: 돌파 +20% · ${BREAKTHROUGH_COST.toLocaleString('ko-KR')}금전 + ${ESSENCE_NAME} ${BREAKTHROUGH_ESSENCE}개${lack}`
+        : `다음: +10% · ${UPGRADE_COST}금전`;
     return `
-      <div class="up-row${def.special ? ' special' : ''}">
+      <div class="up-row${def.special ? ' special' : ''}${maxed ? ' maxed' : ''}${canBreak ? ' can-break' : ''}">
         <div class="up-thumb"><img src="${def.image}" alt="${def.name}">${def.special ? '<em class="sp-tag">★</em>' : ''}</div>
         <div class="up-info">
-          <h4>${def.name}<span class="up-lv">${lv}강 · ${pctText(mul)}</span></h4>
-          <p>기본 공격력 <b>${fmtNum(base)}</b> → <b class="up-now">${fmtNum(now)}</b></p>
+          <h4>${def.name}<span class="up-lv">Lv.${lv}/${MAX_UPGRADE_LEVEL}</span><span class="up-bt${bt > 0 ? ' on' : ''}">${bt}/${MAX_BREAKTHROUGH} 돌파</span></h4>
+          <p>기본 공격력 <b>${fmtNum(base)}</b> → <b class="up-now">${fmtNum(now)}</b> <em class="up-total">총 보너스 ${pctText(mul)}</em></p>
+          <em class="up-next">${next}</em>
         </div>
-        <button class="up-buy${poor || maxed ? ' off' : ' ready'}" data-up="${id}" type="button" ${maxed ? 'disabled' : ''}>
-          <span>${maxed ? 'MAX' : `${UPGRADE_COST} 강화`}</span>
-          <small>${maxed ? '완료' : '공격력 +10%'}</small>
+        <button class="up-buy${poor || maxed ? ' off' : ' ready'}${canBreak ? ' bt' : ''}" data-up="${id}" type="button" ${maxed || btBlocked ? 'disabled' : ''}>
+          <span>${maxed ? 'MAX' : canBreak ? '돌파 (+20%)' : `${UPGRADE_COST} 강화`}</span>
+          <small>${maxed ? `${MAX_UPGRADE_LEVEL}강 · ${MAX_BREAKTHROUGH}돌파` : canBreak ? `${BREAKTHROUGH_COST.toLocaleString('ko-KR')} 금전 + 정수 ${BREAKTHROUGH_ESSENCE}` : '공격력 +10%'}</small>
         </button>
       </div>`;
   }).join('');
@@ -1269,8 +1290,9 @@ function renderUpgrade() {
     : `보유 ${st.gold} 금전 · ACT 클리어(+10~+75)와 헬카우(+1, 반복)로 더 모을 수 있어요.`;
   upgradeBody.innerHTML = `
     ${opCodeHTML()}
+    <div class="up-ess-note">${I.essence}<span>보유 <b>${ESSENCE_NAME} ${st.essence || 0}개</b> · ACT 1~5 어려움(하드) 첫 클리어 시 각 1개</span></div>
     <div class="up-tip">
-      <b>영구 강화 훈련소</b> — 영웅 하나를 <b>${UPGRADE_COST} 금전</b>으로 강화하면 기본 공격력이 <b>+${Math.round(UPGRADE_STEP * 100)}%</b>씩 영구히 올라요(전투 중 소환·강화·진화한 영웅 모두 적용).
+      <b>영구 강화 훈련소</b> — 1강 <b>${UPGRADE_COST} 금전</b>으로 공격력이 <b>+${Math.round(UPGRADE_STEP * 100)}%</b>씩 영구히 올라요(최대 <b>${MAX_UPGRADE_LEVEL}강 · +${MAX_UPGRADE_LEVEL * 10}%</b>). ${MAX_UPGRADE_LEVEL}강을 찍으면 버튼이 <b>돌파 (+20%)</b>로 바뀌고, <b>${BREAKTHROUGH_COST.toLocaleString('ko-KR')}금전 + ${ESSENCE_NAME} ${BREAKTHROUGH_ESSENCE}개</b>를 써서 <b>${MAX_BREAKTHROUGH}돌파</b>까지 올리면 <b>총 +${MAX_UPGRADE_LEVEL * 10 + MAX_BREAKTHROUGH * 20}%(공격력 ${(1 + MAX_UPGRADE_LEVEL * UPGRADE_STEP + MAX_BREAKTHROUGH * 0.2).toFixed(1)}배)</b>가 돼요. 전투 중 소환·강화·진화한 영웅 모두 적용됩니다.
     </div>
     ${upNotice && !opNotice ? `<div class="up-notice">${esc(upNotice)}</div>` : ''}
     ${rows}
@@ -1355,16 +1377,20 @@ if (upgradeBody) {
     const btn = ev.target.closest('[data-up]');
     if (!btn) return;
     const id = btn.dataset.up;
-    const res = account.buyUpgrade(id);
+    // 10강 이후에는 같은 버튼이 돌파로 바뀐다.
+    const isBreak = account.upgradeLevel(id) >= MAX_UPGRADE_LEVEL;
+    const res = isBreak ? account.buyBreakthrough(id) : account.buyUpgrade(id);
     if (!res.ok) {
       upNotice = res.msg;
       toastNotice(res.msg);
       renderUpgrade();
       return;
     }
-    upNotice = `${HEROES[id].name} 영구 강화 ${res.level}강 · 공격력 ${pctText(account.multiplier(id))}`;
+    upNotice = isBreak
+      ? `${HEROES[id].name} 돌파 ${res.breakthroughs}/${MAX_BREAKTHROUGH} · 공격력 ${pctText(account.multiplier(id))} · ${ESSENCE_NAME} ${res.essence}개 남음`
+      : `${HEROES[id].name} 영구 강화 ${res.level}강 · 공격력 ${pctText(account.multiplier(id))}`;
     opNotice = '';
-    sfx('upgrade');
+    sfx(isBreak ? 'evolve' : 'upgrade');
     toastNotice(upNotice);
     renderUpgrade();
   });
@@ -1417,7 +1443,7 @@ function showResult(result, stats) {
   document.getElementById('result-title').textContent = win ? (hell ? '헬카우 클리어!' : '승리!') : '패배...';
   document.getElementById('result-desc').textContent = win
     ? hell
-      ? `헬카우 ${currentHell}단계 — 지옥소 대왕을 쓰러뜨렸어요!`
+      ? `헬카우 ${currentHell}단계 — 카우 킹을 쓰러뜨렸어요!`
       : `${stage.act} ${stage.name}${josa(stage.name)} 지켜냈어요!`
     : hell
       ? `헬카우 ${currentHell}단계 — ${stats.bestWave || 0}웨이브까지 버텼어요. 생명이 모두 깎였어요.`
@@ -1436,12 +1462,37 @@ function showResult(result, stats) {
   // 금전 보상: 승리 처리 때 한 판에 한 번만 지급한다(중복 지급 가드).
   // 헬카우는 클리어할 때마다 +1 금전(반복 파밍).
   let reward = 0;
+  let essenceGain = 0;
   if (win && game && !game.rewardPaid) {
     game.rewardPaid = true;
     if (account.isLoggedIn()) {
       reward = hell ? HELLCOW_CLEAR_GOLD : stage.reward || 0;
       account.addGold(reward);
       account.countClear();
+      // v2.2: ACT I~V 어려움(하드) 첫 클리어 1회성 보상 — 돌파 재료(영혼의 정수) +1
+      if (!hell && stage.difficulty === 'hard') {
+        const granted = account.grantHardClear(stage.id);
+        if (granted.granted) essenceGain = 1;
+      }
+    }
+  }
+  const essEl = document.getElementById('result-essence');
+  if (essEl) {
+    essEl.className = 'result-essence';
+    if (essenceGain > 0) {
+      essEl.hidden = false;
+      essEl.innerHTML = `<b>✨ 돌파 재료(${ESSENCE_NAME}) +1 획득!</b><small>ACT ${stage.id} 어려움 첫 클리어 · 보유 ${account.state().essence}개</small>`;
+    } else if (!hell && win && stage.difficulty === 'hard' && account.isLoggedIn() && account.state().hardClearedActs[stage.id]) {
+      essEl.hidden = false;
+      essEl.className = 'result-essence done';
+      essEl.innerHTML = `<b>ACT ${stage.id} 어려움 첫 클리어 보상은 이미 받았어요</b><small>보유 ${ESSENCE_NAME} ${account.state().essence}개</small>`;
+    } else if (!hell && stage.difficulty === 'hard' && !account.isLoggedIn()) {
+      essEl.hidden = false;
+      essEl.className = 'result-essence guest';
+      essEl.innerHTML = '<b>로그인하면 어려움 첫 클리어에 돌파 재료를 받아요</b>';
+    } else {
+      essEl.hidden = true;
+      essEl.innerHTML = '';
     }
   }
   // 헬카우는 10웨이브마다 이미 외부 금전을 즉시 지급했다 — 결과창에는 누적 획득액을 보여준다.

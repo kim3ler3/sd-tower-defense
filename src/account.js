@@ -8,8 +8,24 @@ const SESSION_KEY = 'sdtd_v05_session';
 
 export const UPGRADE_COST = 30;
 export const UPGRADE_STEP = 0.1;
+// v2.2: 영구 강화는 기존처럼 최대 10강(+100%), 10강 달성 뒤에는 돌파(1회 1,000금전 + 영혼의 정수 1개 · +20%)로
+// 최대 5돌파(+100%)까지 → 총 +200%(3.0배). 돌파 재료는 ACT I~V 하드 난이도 첫 클리어마다 1개(최대 5개).
+export const MAX_UPGRADE_LEVEL = 10;
+export const MAX_BREAKTHROUGH = 5;
+export const BREAKTHROUGH_COST = 1000;
+export const BREAKTHROUGH_STEP = 0.2;
+export const BREAKTHROUGH_ESSENCE = 1;
+export const ESSENCE_NAME = '영혼의 정수';
+export const ESSENCE_MAX = 5; // ACT I~V 하드 첫 클리어 = 5개
 // ACT I~V 클리어 보상 금전
 export const CLEAR_REWARD = { 1: 10, 2: 20, 3: 30, 4: 40, 5: 50 };
+
+/** 강화 단계·돌파 횟수 → 공격력 영구 배율 (1 + 강화×0.10 + 돌파×0.20) */
+export function damageMultiplier(level = 0, breakthroughs = 0) {
+  const lv = Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Math.floor(Number(level) || 0)));
+  const bt = Math.max(0, Math.min(MAX_BREAKTHROUGH, Math.floor(Number(breakthroughs) || 0)));
+  return 1 + UPGRADE_STEP * lv + BREAKTHROUGH_STEP * bt;
+}
 
 // ---------- SHA-256 (FIPS 180-4), 외부 라이브러리 없이 순수 JS ----------
 const K = [
@@ -97,6 +113,7 @@ export function sha256Hex(text) {
 
 // ---------- 저장소 ----------
 const emptyUpgrades = () => Object.fromEntries(HERO_ORDER.map((t) => [t, 0]));
+const emptyBreakthroughs = () => Object.fromEntries(HERO_ORDER.map((t) => [t, 0]));
 
 function readJSON(key, fallback) {
   try {
@@ -138,19 +155,45 @@ function migrateUpgrades(raw) {
     const id = HERO_ORDER.includes(key) ? key : LEGACY_TOWER_MAP[key];
     if (!id) continue;
     const n = Number(value);
-    if (Number.isFinite(n) && n > 0) up[id] = Math.max(up[id], Math.floor(n));
+    if (Number.isFinite(n) && n > 0) up[id] = Math.min(MAX_UPGRADE_LEVEL, Math.max(up[id], Math.floor(n)));
   }
   return up;
 }
 
+// v2.2: 예전 저장 계정에는 breakthroughs가 없다 — 기본값 {}로 안전하게 채운다.
+function migrateBreakthroughs(raw) {
+  const bt = emptyBreakthroughs();
+  if (!raw || typeof raw !== 'object') return bt;
+  for (const [key, value] of Object.entries(raw)) {
+    const id = HERO_ORDER.includes(key) ? key : LEGACY_TOWER_MAP[key];
+    if (!id) continue;
+    const n = Number(value);
+    if (Number.isFinite(n) && n > 0) bt[id] = Math.min(MAX_BREAKTHROUGH, Math.max(bt[id], Math.floor(n)));
+  }
+  return bt;
+}
+
 function normalize(acc) {
   const up = migrateUpgrades(acc.upgrades);
+  const bt = migrateBreakthroughs(acc.breakthroughs);
+  // 돌파는 10강을 찍은 영웅만 가능하다(예전/비정상 저장값도 여기서 바로잡는다).
+  for (const id of HERO_ORDER) if (bt[id] > 0 && up[id] < MAX_UPGRADE_LEVEL) bt[id] = 0;
   const gold = Number(acc.gold);
+  const essence = Number(acc.essence);
+  const cleared = acc.hardClearedActs && typeof acc.hardClearedActs === 'object' ? acc.hardClearedActs : {};
+  const hardClearedActs = {};
+  for (const id of Object.keys(cleared)) {
+    const n = Number(id);
+    if (Number.isInteger(n) && n >= 1 && n <= 5 && cleared[id]) hardClearedActs[n] = true;
+  }
   return {
     id: String(acc.id),
     hash: String(acc.hash || ''),
     gold: Number.isFinite(gold) && gold > 0 ? Math.floor(gold) : 0,
     upgrades: up,
+    breakthroughs: bt,
+    essence: Number.isFinite(essence) && essence > 0 ? Math.floor(essence) : 0,
+    hardClearedActs,
     clears: Number(acc.clears) || 0,
     createdAt: Number(acc.createdAt) || Date.now(),
   };
@@ -178,6 +221,9 @@ export function state() {
     gold: acc ? acc.gold : 0,
     clears: acc ? acc.clears : 0,
     upgrades: acc ? { ...acc.upgrades } : emptyUpgrades(),
+    breakthroughs: acc ? { ...acc.breakthroughs } : emptyBreakthroughs(),
+    essence: acc ? acc.essence : 0,
+    hardClearedActs: acc ? { ...acc.hardClearedActs } : {},
   };
 }
 
@@ -225,7 +271,7 @@ export function signUp(id, pw) {
   if (!v.ok) return { ok: false, msg: v.msg };
   const accounts = loadAccounts();
   if (accounts[v.id]) return { ok: false, msg: '이미 있는 아이디예요. 로그인해 주세요.' };
-  accounts[v.id] = normalize({ id: v.id, hash: sha256Hex(`sdtd$${v.pw}`), gold: 0, upgrades: emptyUpgrades(), clears: 0, createdAt: Date.now() });
+  accounts[v.id] = normalize({ id: v.id, hash: sha256Hex(`sdtd$${v.pw}`), gold: 0, upgrades: emptyUpgrades(), breakthroughs: emptyBreakthroughs(), essence: 0, hardClearedActs: {}, clears: 0, createdAt: Date.now() });
   if (!persist()) return { ok: false, msg: '이 브라우저에는 저장할 수 없어요. 저장 공간을 확인해 주세요.' };
   setSession(v.id);
   return { ok: true, id: v.id, msg: `${v.id} 계정을 만들었어요!` };
@@ -261,9 +307,16 @@ export function upgradeLevel(type) {
   return loadAccounts()[currentId].upgrades[type] || 0;
 }
 
-/** 타워 공격력 영구 배율: 1 + 0.1 × 강화 단계 (0강 100%, 1강 110%, …) */
+export function breakthroughLevel(type) {
+  if (!isLoggedIn()) return 0;
+  return loadAccounts()[currentId].breakthroughs[type] || 0;
+}
+
+/** 타워 공격력 영구 배율: 1 + 0.1 × 강화 단계 + 0.2 × 돌파 횟수 (0강 100%, 10강 +100%, 10강·10돌파 +300% = 4.0배) */
 export function multiplier(type) {
-  return 1 + UPGRADE_STEP * upgradeLevel(type);
+  if (!isLoggedIn()) return 1;
+  const acc = loadAccounts()[currentId];
+  return damageMultiplier(acc.upgrades[type] || 0, acc.breakthroughs[type] || 0);
 }
 
 export function addGold(amount) {
@@ -284,16 +337,70 @@ export function countClear() {
   return acc.clears;
 }
 
+/** ACT 하드 난이도 첫 클리어 보상 — 돌파 재료(영혼의 정수) +1 (ACT별 1회 한정) */
+export function grantHardClear(actId) {
+  if (!isLoggedIn()) return { ok: false, granted: false, reason: 'login', essence: 0 };
+  const id = Number(actId);
+  if (!Number.isInteger(id) || id < 1 || id > 5) return { ok: false, granted: false, reason: 'act', essence: essence() };
+  const acc = loadAccounts()[currentId];
+  if (acc.hardClearedActs[id]) return { ok: true, granted: false, reason: 'already', essence: acc.essence };
+  acc.hardClearedActs[id] = true;
+  acc.essence += 1;
+  if (!persist()) return { ok: false, granted: false, reason: 'storage', essence: acc.essence };
+  emit();
+  return { ok: true, granted: true, essence: acc.essence, actId: id };
+}
+
+/** 보유 돌파 재료(영혼의 정수) */
+export function essence() {
+  if (!isLoggedIn()) return 0;
+  return loadAccounts()[currentId].essence || 0;
+}
+
 export function buyUpgrade(type) {
   if (!isLoggedIn()) return { ok: false, reason: 'login', msg: '로그인하면 영구 강화를 할 수 있어요.' };
   if (!HERO_ORDER.includes(type)) return { ok: false, reason: 'type', msg: '없는 타워예요.' };
   const acc = loadAccounts()[currentId];
+  if (acc.upgrades[type] >= MAX_UPGRADE_LEVEL) return { ok: false, reason: 'max', msg: `이미 ${MAX_UPGRADE_LEVEL}강이에요 — 돌파를 해 주세요.` };
   if (acc.gold < UPGRADE_COST) return { ok: false, reason: 'gold', msg: `금전이 ${UPGRADE_COST - acc.gold} 부족해요.` };
   acc.gold -= UPGRADE_COST;
   acc.upgrades[type] += 1;
   if (!persist()) return { ok: false, reason: 'storage', msg: '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.' };
   emit();
-  return { ok: true, gold: acc.gold, level: acc.upgrades[type], msg: `공격력 +10% 영구 강화!` };
+  const reachedMax = acc.upgrades[type] >= MAX_UPGRADE_LEVEL;
+  return {
+    ok: true,
+    gold: acc.gold,
+    level: acc.upgrades[type],
+    breakthroughs: acc.breakthroughs[type] || 0,
+    reachedMax,
+    msg: reachedMax ? `${MAX_UPGRADE_LEVEL}강 완료! 이제 돌파할 수 있어요.` : '공격력 +10% 영구 강화!',
+  };
+}
+
+/** 10강을 찍은 영웅의 돌파: 1회 1,000금전 + 영혼의 정수 1개 · +20%, 최대 5돌파(+100%). */
+export function buyBreakthrough(type) {
+  if (!isLoggedIn()) return { ok: false, reason: 'login', msg: '로그인하면 돌파를 할 수 있어요.' };
+  if (!HERO_ORDER.includes(type)) return { ok: false, reason: 'type', msg: '없는 타워예요.' };
+  const acc = loadAccounts()[currentId];
+  if (acc.upgrades[type] < MAX_UPGRADE_LEVEL) return { ok: false, reason: 'locked', msg: `${MAX_UPGRADE_LEVEL}강을 먼저 찍어야 돌파할 수 있어요.` };
+  if (acc.breakthroughs[type] >= MAX_BREAKTHROUGH) return { ok: false, reason: 'max', msg: `이미 ${MAX_BREAKTHROUGH}돌파(MAX)예요.` };
+  if (acc.essence < BREAKTHROUGH_ESSENCE) return { ok: false, reason: 'essence', msg: `${ESSENCE_NAME}이(가) ${BREAKTHROUGH_ESSENCE - acc.essence}개 부족해요. ACT I~V 어려움(하드)을 첫 클리어하면 1개씩 얻어요.` };
+  if (acc.gold < BREAKTHROUGH_COST) return { ok: false, reason: 'gold', msg: `금전이 ${(BREAKTHROUGH_COST - acc.gold).toLocaleString('ko-KR')} 부족해요.` };
+  acc.gold -= BREAKTHROUGH_COST;
+  acc.essence -= BREAKTHROUGH_ESSENCE;
+  acc.breakthroughs[type] += 1;
+  if (!persist()) return { ok: false, reason: 'storage', msg: '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.' };
+  emit();
+  return {
+    ok: true,
+    gold: acc.gold,
+    essence: acc.essence,
+    level: acc.upgrades[type],
+    breakthroughs: acc.breakthroughs[type],
+    maxed: acc.breakthroughs[type] >= MAX_BREAKTHROUGH,
+    msg: acc.breakthroughs[type] >= MAX_BREAKTHROUGH ? `${MAX_BREAKTHROUGH}돌파 완료 — MAX!` : '돌파 성공! 공격력 +20%',
+  };
 }
 
 /** 테스트/디버그용: 계정 초기화 */
@@ -321,7 +428,11 @@ export const account = {
   addGold,
   countClear,
   buyUpgrade,
+  buyBreakthrough,
+  grantHardClear,
+  essence,
   upgradeLevel,
+  breakthroughLevel,
   multiplier,
   resetAll,
 };
