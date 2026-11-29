@@ -1,4 +1,4 @@
-// 헬카우 1단계 웨이브 1 실제 젖소 체력 확인 (1~5단계 20% 추가 하향 검증)
+// 헬카우 1단계 웨이브 1 실제 젖소 체력 확인 (1~5단계 배율 ×0.64 = 기본의 64% 검증)
 // 로컬 dist를 실제 Chromium으로 열고, SDTD_URL을 주면 라이브를 확인한다.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -73,27 +73,27 @@ const info = await page.evaluate(() => {
 console.log(`[${TAG}] ${URL}`);
 console.log(JSON.stringify(info, null, 2));
 let bad = 0;
-// 기본 체력표는 그대로, 헬카우 1단계 실효 체력은 ×0.8
+// 기본 체력표는 그대로, 헬카우 1단계 실효 체력은 ×0.64
 const baseWant = { cow: 783, cowFast: 378, cowHorde: 261, cowChamp: 1890, cowKing: 3060 };
 for (const [t, want] of Object.entries(baseWant)) {
   const got = info.base[t];
   const ok = got === want;
   if (!ok) bad += 1;
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${t} 기본 체력 ${want} 유지, 실제 ${got} → 헬카우 1단계 ${Math.round(want * 0.8)}HP`);
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${t} 기본 체력 ${want} 유지, 실제 ${got} → 헬카우 1단계 ${Math.round(want * 0.64)}HP`);
 }
-const wantEff = { cow: 626, cowFast: 302, cowHorde: 209, cowChamp: 1512, cowKing: 2448 };
+const wantEff = { cow: 501, cowFast: 242, cowHorde: 167, cowChamp: 1210, cowKing: 1958 };
 for (const [t, want] of Object.entries(wantEff)) {
   const got = Math.round(info.base[t] * info.stage.hpMul);
   const ok = got === want;
   if (!ok) bad += 1;
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${t} 헬카우 1단계 실효 체력 ${want} (기본의 80%), 실제 ${got}`);
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${t} 헬카우 1단계 실효 체력 ${want} (기본의 64%), 실제 ${got}`);
 }
-const okSpawn = info.spawnedCow && info.spawnedCow.hp === 626;
+const okSpawn = info.spawnedCow && info.spawnedCow.hp === 501;
 if (!okSpawn) bad += 1;
-console.log(`${okSpawn ? 'PASS' : 'FAIL'} 헬카우 1단계 웨이브1 스폰 젖소 체력 626/626 (783의 80%) — 실제 ${info.spawnedCow ? `${info.spawnedCow.hp}/${info.spawnedCow.maxHp}` : 'none'}`);
-const stepsOk = JSON.stringify(info.steps) === JSON.stringify([0.8, 1.04, 1.352, 1.7576, 2.28488]);
+console.log(`${okSpawn ? 'PASS' : 'FAIL'} 헬카우 1단계 웨이브1 스폰 젖소 체력 501/501 (783의 64%) — 실제 ${info.spawnedCow ? `${info.spawnedCow.hp}/${info.spawnedCow.maxHp}` : 'none'}`);
+const stepsOk = JSON.stringify(info.steps) === JSON.stringify([0.64, 0.832, 1.0816, 1.40608, 1.827904]);
 if (!stepsOk) bad += 1;
-console.log(`${stepsOk ? 'PASS' : 'FAIL'} 1~5단계 배율 [0.8, 1.04, 1.352, 1.7576, 2.28488] (1단계 대비 1.3배 유지) — ${JSON.stringify(info.steps)}`);
+console.log(`${stepsOk ? 'PASS' : 'FAIL'} 1~5단계 배율 [0.64, 0.832, 1.0816, 1.40608, 1.827904] (1단계 대비 1.3배 유지) — ${JSON.stringify(info.steps)}`);
 await browser.close();
 server.close();
 if (bad) process.exitCode = 1;
