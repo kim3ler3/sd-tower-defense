@@ -17,6 +17,13 @@ import {
   HELLCOW_START_GOLD,
   HELLCOW_LIVES,
   HELLCOW_BOSS_EVERY,
+  HELLCOW_GOLD_EVERY,
+  GEMS,
+  GEM_ORDER,
+  GEM_SOCKETS,
+  GEM_DROP_CHANCE,
+  GEM_PITY_WAVES,
+  gemBonus,
   ACT_BOSSES,
   ACT_ELITES,
   ACT_POOLS,
@@ -70,8 +77,8 @@ const josa = (word) => {
 const pctText = (mul) => `+${Math.round((mul - 1) * 100).toLocaleString('ko-KR')}%`;
 
 function heroTrait(d) {
-  if (d.attack === 'multishot') return `${d.levels[2].shots}발 부채꼴`;
-  if (d.attack === 'frozenorb') return `빙결 ${Math.round(d.levels[2].slow * 100)}%`;
+  if (d.attack === 'multishot') return `${d.levels[d.levels.length - 1].shots}발 부채꼴`;
+  if (d.attack === 'frozenorb') return `빙결 ${Math.round(d.levels[d.levels.length - 1].slow * 100)}%`;
   if (d.attack === 'whirlwind') return '360° 광역';
   if (d.attack === 'hammer') return `나선 망치 ${d.evolve.tiers[0].hammers}개`;
   if (d.attack === 'bonespear') return `부채꼴 관통 ${d.evolve.tiers[0].lines}줄`;
@@ -88,7 +95,7 @@ const dexRows = (list, kind) =>
         kind === 'hero'
           ? [
               `소환 ${d.cost}G`,
-              `공격력 ${fmtNum(d.levels[0].dmg * mul)}~${fmtNum(d.levels[2].dmg * mul)}`,
+              `공격력 ${fmtNum(d.levels[0].dmg * mul)}~${fmtNum(d.levels[d.levels.length - 1].dmg * mul)}`,
               mul > 1 ? `영구강화 ${pctText(mul)}` : '',
               `사거리 ${d.levels[0].range}`,
               d.damageType === 'magic' ? '마법 피해' : '물리 피해',
@@ -110,7 +117,7 @@ const dexRows = (list, kind) =>
           <h4>${d.name}${kind === 'hero' ? `<span>${d.role}</span>` : d.en ? `<span>${d.en}</span>` : ''}${d.special ? '<em class="sp-badge">스페셜</em>' : ''}${d.crown ? '<em class="boss-badge">보스</em>' : ''}</h4>
           <p>${kind === 'hero' ? d.desc : d.note}</p>
           <div class="dex-meta">${meta.filter(Boolean).map((m) => `<span>${m}</span>`).join('')}</div>
-          ${kind === 'hero' ? `<p class="dex-evo"><b>★ ${d.skill}</b> → <b class="evo-name">${d.evolve.skill}</b> · ${d.evolve.effect}<br><i>${d.evolve.desc}</i><br><i>진화 후에도 Lv.1 → Lv.2 → Lv.3(MAX)까지 3단계 더 강화할 수 있어요.</i></p>` : ''}
+          ${kind === 'hero' ? `<p class="dex-evo"><b>★ ${d.skill}</b> → <b class="evo-name">${d.evolve.skill}</b> · ${d.evolve.effect}<br><i>${d.evolve.desc}</i><br><i>강화 Lv.1 → Lv.5(MAX)까지 올린 뒤 진화하고, 진화 후에도 진화 Lv.1 → Lv.5(MAX)까지 5단계 더 강화할 수 있어요.</i></p>` : ''}
         </div>
       </div>`;
     })
@@ -121,6 +128,14 @@ const actBossLine = (id) => ENEMIES[ACT_BOSSES[id]].name;
 const codexHTML = () => `
   <div class="section-title">영웅 6종 (기본 5클래스 + 스페셜)</div>
   ${dexRows(HERO_ORDER, 'hero')}
+  <div class="section-title">💎 보석 5종 (영웅당 소켓 ${GEM_SOCKETS}개)</div>
+  <div class="gem-legend">
+    ${GEM_ORDER.map((id) => {
+      const g = GEMS[id];
+      return `<div class="gem-card" style="--gc:${g.color};--gl:${g.light}"><i class="gem-dia"></i><div><b>${g.name}</b><span>${g.effect}</span></div></div>`;
+    }).join('')}
+  </div>
+  <p class="tip small">정예 처치 시 <b>${Math.round(GEM_DROP_CHANCE * 100)}%</b>, 보스(카우 킹 포함) 처치 시 <b>100%</b> 확률로 인게임 가방에 보석 1개가 들어와요. 정예가 안 나오는 구간에서도 <b>${GEM_PITY_WAVES}웨이브마다 1개 보장</b>. 타워를 탭한 시트에서 빈 소켓을 눌러 자리를 고르고 보석을 누르면 장착, 낀 보석을 누르면 가방으로 돌아와요. 같은 보석 2개는 효과가 그대로 더해져요(루비 2개 = 공격력 +40%).</p>
   <div class="section-title">악마 · 젖소 ${ENEMY_ORDER.length}종</div>
   ${dexRows(ENEMY_ORDER, 'enemy')}
   <div class="section-title">ACT별 구성 (20웨이브)</div>
@@ -155,7 +170,7 @@ const codexHTML = () => `
   <div class="section-title">헬카우 모드</div>
   <div class="info-card">
     <p><b>생명 ${HELLCOW_LIVES} · 무제한 웨이브</b> — 웨이브가 1, 2, 3… 끝없이 이어지고, 생명이 0이 되면 끝나요(결과창에 최고 도달 웨이브·획득 외부 금전 표시).</p>
-    <p>${HELLCOW_BOSS_EVERY}웨이브마다 <b class="boss-name">카우 킹 (The Cow King)</b>이 등장하고, 그 구간을 넘길 때마다 <b>외부 금전 +${HELLCOW_CLEAR_GOLD}</b>이 즉시 누적돼요.</p>
+    <p>${HELLCOW_GOLD_EVERY}웨이브를 클리어할 때마다 <b>외부 금전 +${HELLCOW_CLEAR_GOLD}</b>이 즉시 누적되고, ${HELLCOW_BOSS_EVERY}웨이브마다 <b class="boss-name">카우 킹 (The Cow King)</b>이 등장해요.</p>
     <p>단계별 시작 배율 — ${HELLCOW.map((h) => `${h.level}단계 ×${h.ratio}`).join(' → ')} · 10웨이브마다 다시 <b>×1.3</b></p>
     <p class="dim">모든 맵·모드 시작 골드 <b>${HELLCOW_START_GOLD}G</b> 고정.</p>
   </div>
@@ -181,7 +196,7 @@ app.innerHTML = `
       <button class="big-btn" id="btn-start">ACT 선택하기 <span class="arrow">${I.play}</span></button>
       <button class="hellcow-btn" id="btn-hellcow">
         <span class="hc-ico">${I.cow}</span>
-        <span class="hc-txt"><b>헬카우 모드</b><small>생명 30 · 젖소 무리 · 10웨이브마다 카우 킹</small></span>
+        <span class="hc-txt"><b>헬카우 모드</b><small>생명 30 · 젖소 무리 · ${HELLCOW_GOLD_EVERY}웨이브마다 +1 금전</small></span>
         <span class="hc-play">${I.play}</span>
       </button>
       <div class="row2">
@@ -195,7 +210,7 @@ app.innerHTML = `
       </div>
       <div class="home-note">
         <b>뽑기·랜덤 없음</b> | 배치와 타이밍, 피해 속성 상성으로만 승부해요<br>
-        v2.3 | ACT I~V × 웨이브 20 · 슬롯 ${SLOT_COUNT}개 · 시작 300G · 헬카우 젖소 무리·카우 킹 · 영구강화 50금전·10강·5돌파
+        v2.4 | ACT I~V × 웨이브 20 · 슬롯 ${SLOT_COUNT}개 · 시작 300G · 영웅 5강화·5진화 · 💎보석 소켓 · 티리얼 450G<br>헬카우 젖소 무리·카우 킹 · ${HELLCOW_GOLD_EVERY}웨이브마다 +1 금전 · 영구강화 50금전·10강·5돌파
       </div>
     </div>
   </section>
@@ -295,6 +310,16 @@ app.innerHTML = `
             <span id="ts-evo-desc">라이트닝 퓨리</span>
           </div>
         </div>
+        <div class="ts-gems" id="ts-gems">
+          <div class="ts-gem-head">
+            <b>💎 소켓 <em id="ts-gem-count">0/2</em></b>
+            <span id="ts-gem-hint">보석을 눌러 장착 · 낀 보석은 눌러 해제</span>
+          </div>
+          <div class="ts-gem-row">
+            <div class="ts-sockets" id="ts-sockets"></div>
+            <div class="ts-bag" id="ts-gem-bag"></div>
+          </div>
+        </div>
         <div class="ts-actions">
           <button class="up-btn" id="ts-up">강화 60G</button>
           <button class="target-btn" id="ts-target">타겟<small id="ts-target-label">선두</small></button>
@@ -331,15 +356,16 @@ app.innerHTML = `
       <h2>플레이 방법</h2>
     </div>
     <div class="scroll-body">
-      <div class="howto-step"><div class="num">1</div><div><b>빈 슬롯을 탭해 영웅을 소환해요</b><p>길가의 룬 슬롯이 영웅 자리예요. 맵마다 촘촘한 <b>슬롯 45개</b>. 기본 5클래스는 모두 <b>90G</b>, 스페셜 <b>티리얼은 300G</b>예요. 탭해서 강화하고, <b>이동 50G</b>로 자리를 옮길 수도 있어요.</p></div></div>
+      <div class="howto-step"><div class="num">1</div><div><b>빈 슬롯을 탭해 영웅을 소환해요</b><p>길가의 룬 슬롯이 영웅 자리예요. 맵마다 촘촘한 <b>슬롯 45개</b>. 기본 5클래스는 모두 <b>90G</b>, 스페셜 <b>티리얼은 450G</b>예요. 탭해서 강화하고, <b>이동 50G</b>로 자리를 옮길 수도 있어요.</p></div></div>
       <div class="howto-step"><div class="num">2</div><div><b>길을 따라오는 악마를 막아요</b><p>악마를 쓰러뜨리면 골드를 얻고, 성문까지 보내면 하트가 줄어요. 하트 0이면 패배!</p></div></div>
-      <div class="howto-step"><div class="num">3</div><div><b>영웅을 탭해 강화 · 진화</b><p>최대 3레벨까지 강화되고, 3레벨을 찍으면 <b>진화</b>할 수 있어요. 진화하면 고유 스킬이 열리고(아마존 → 라이트닝 퓨리 강화, 소서리스 → 프로즌 오브 + 블리자드, 티리얼 → 4스킬 동시 등), 그 뒤에도 <b>진화 Lv.1 → Lv.2 → Lv.3(MAX)</b>까지 3단계 더 강화돼요. 진화한 영웅은 몸 주위에 <b>금빛 후광·회전 룬 고리·반짝이는 입자</b>가 돌아 한눈에 구분되고, 단계가 오를수록 더 화려해져요. 판매하면 투자한 골드의 70%를 돌려받아요.</p></div></div>
+      <div class="howto-step"><div class="num">3</div><div><b>영웅을 탭해 강화 · 진화</b><p><b>Lv.1 → Lv.5(MAX)</b>까지 5강화하고, Lv.5를 찍으면 <b>진화</b>할 수 있어요. 진화하면 고유 스킬이 열리고(아마존 → 라이트닝 퓨리 강화, 소서리스 → 프로즌 오브 + 블리자드, 티리얼 → 5스킬 동시 등), 그 뒤에도 <b>진화 Lv.1 → Lv.5(MAX)</b>까지 5단계 더 강화돼요(총 5강화 · 진화 후 5강화). 진화한 영웅은 몸 주위에 <b>금빛 후광·회전 룬 고리·반짝이는 입자</b>가 돌아 한눈에 구분되고, 단계가 오를수록 더 화려해져요. 판매하면 투자한 골드의 70%를 돌려받아요.</p></div></div>
       <div class="howto-step"><div class="num">4</div><div><b>다음 웨이브를 미리 보고 일찍 불러요</b><p>오른쪽 버튼으로 다음 웨이브를 앞당기면, 남은 준비 시간만큼 보너스 골드를 받아요.</p></div></div>
       <div class="howto-step"><div class="num">5</div><div><b>스킬은 타이밍이 전부</b><p><b>유성우</b>는 위치를 지정해 광역 피해, <b>빙결</b>은 모든 악마를 3.5초 얼려요. 쿨타임을 확인하세요.</p></div></div>
-      <div class="howto-step"><div class="num">6</div><div><b>ACT I ~ ACT V, 각 20웨이브</b><p>20웨이브 피날레 대장 보스 — ACT I <b>안다리엘</b> → ACT II <b>듀리엘</b> → ACT III <b>메피스토</b> → ACT IV <b>디아블로</b> → ACT V <b>바알</b>. 10웨이브에는 해당 ACT의 <b>정예 보스</b>가 나와요. 시작 골드는 모든 맵·모드 <b>300G 고정</b>이라 첫 웨이브부터 티리얼(300G) 또는 기본 영웅 3기(90G×3)를 고를 수 있어요. 전투에서 버는 골드는 v2.2의 <b>절반</b>이에요. 노말 클리어 <b>+10 / +20 / +30 / +40 / +50 금전</b>.</p></div></div>
+      <div class="howto-step"><div class="num">6</div><div><b>ACT I ~ ACT V, 각 20웨이브</b><p>20웨이브 피날레 대장 보스 — ACT I <b>안다리엘</b> → ACT II <b>듀리엘</b> → ACT III <b>메피스토</b> → ACT IV <b>디아블로</b> → ACT V <b>바알</b>. 10웨이브에는 해당 ACT의 <b>정예 보스</b>가 나와요. 시작 골드는 모든 맵·모드 <b>300G 고정</b>이라 첫 웨이브부터 기본 영웅 3기(90G×3)를 세우고, 티리얼(450G)은 골드를 모아 후반에 뽑는 스페셜이에요. 전투에서 버는 골드는 v2.2의 <b>절반</b>이에요. 노말 클리어 <b>+10 / +20 / +30 / +40 / +50 금전</b>.</p></div></div>
       <div class="howto-step"><div class="num">7</div><div><b>난이도를 골라 도전해요</b><p>ACT를 고르면 <b>이지(체력 ×0.75) / 노말(×1.0) / 하드(×1.55)</b>를 선택해요. 클리어 금전은 이지 ×1, 노말 기본, 하드 ×1.5(<b>+15/+30/+45/+60/+75</b>)로 화면에 표시돼요.</p></div></div>
-      <div class="howto-step"><div class="num">8</div><div><b>헬카우 모드 — 생명 30 · 무제한 웨이브</b><p>홈의 <b>헬카우 모드</b>는 <b>생명 30</b>으로 시작해 웨이브가 <b>끝없이(1, 2, 3…)</b> 이어져요. 웨이브마다 <b>지옥 젖소·광란 젖소·새끼 젖소</b> 떼가 몰려오고 6웨이브부터 정예 <b>광폭 젖소</b>가 섞이며, 10웨이브마다 <b>카우 킹 (The Cow King)</b>이 등장해요. 그 10단위 구간을 넘길 때마다 <b>외부 금전 +1</b>이 즉시 쌓여요. 생명이 0이 되면 끝나고 최고 도달 웨이브가 기록돼요. 단계마다 앞 단계보다 정확히 <b>1.3배</b> 강하고(×0.64 → ×0.832 → ×1.0816 → ×1.40608 → ×1.827904), 웨이브가 10단 넘어갈 때마다 다시 <b>1.3배</b>씩 강해져요.</p></div></div>
+      <div class="howto-step"><div class="num">8</div><div><b>헬카우 모드 — 생명 30 · 무제한 웨이브</b><p>홈의 <b>헬카우 모드</b>는 <b>생명 30</b>으로 시작해 웨이브가 <b>끝없이(1, 2, 3…)</b> 이어져요. 웨이브마다 <b>지옥 젖소·광란 젖소·새끼 젖소</b> 떼가 몰려오고 6웨이브부터 정예 <b>광폭 젖소</b>가 섞이며, 10웨이브마다 <b>카우 킹 (The Cow King)</b>이 등장해요. 그리고 <b>1웨이브를 클리어할 때마다 외부 금전 +1</b>이 즉시 쌓여요(빠를수록 금전이 빨리 모여요). 생명이 0이 되면 끝나고 최고 도달 웨이브가 기록돼요. 단계마다 앞 단계보다 정확히 <b>1.3배</b> 강하고(×0.64 → ×0.832 → ×1.0816 → ×1.40608 → ×1.827904), 웨이브가 10단 넘어갈 때마다 다시 <b>1.3배</b>씩 강해져요.</p></div></div>
       <div class="howto-step"><div class="num">9</div><div><b>영구 강화 10강 · 5돌파 · 운영자 코드</b><p>홈의 <b>영구 강화</b>에서 6영웅을 각각 <b>고정 50 금전</b>으로 강화하면 기본 공격력이 <b>+10%씩 영구히</b> 올라요(1강 110%, 2강 120%…). <b>최대 10강(+100%)</b>까지 되고, 10강을 찍으면 버튼이 <b>돌파 (+20%)</b>로 바뀌어요. 돌파 1회에는 <b>1,000금전 + 영혼의 정수 1개</b>가 들고, <b>최대 5돌파</b>까지 올려 <b>총 +200%(공격력 3배)</b>가 돼요. <b>영혼의 정수</b>는 <b>ACT I~V 어려움(하드)을 처음 클리어할 때마다 1개</b>(ACT별 1회, 최대 5개) 받아요. 영구 강화 화면의 <b>운영자 코드</b> 입력창에 코드를 넣고 적용을 누르면 <b>영구강화 금전 +1,000</b>이 누적 지급돼요(넣는 만큼 계속).</p></div></div>
+      <div class="howto-step"><div class="num">10</div><div><b>💎 보석을 끼워 영웅을 더 강하게</b><p>정예 처치 <b>${Math.round(GEM_DROP_CHANCE * 100)}%</b>·보스 처치 <b>100%</b>로 인게임 보석이 떨어지고, <b>${GEM_PITY_WAVES}웨이브마다 최소 1개</b>는 보장돼요. 영웅을 탭한 시트의 <b>소켓 ${GEM_SOCKETS}칸</b>에 빈 소켓을 눌러 자리를 고르고 원하는 보석 칩을 누르면 장착, 이미 낀 보석을 누르면 가방으로 돌아와요(재장착 자유). <b>루비</b> 공격력 +20% · <b>사파이어</b> 공속 +20% · <b>에메랄드</b> 사거리 +15% · <b>토파즈</b> 그 영웅의 처치 골드 +30% · <b>다이아몬드</b> 보스·정예 피해 +35%. 캐릭터 발밑에 낀 보석 색 다이아몬드가 반짝여요.</p></div></div>
       <div class="tip"><b>운빨 0%</b> — 뽑기, 치명타 확률, 랜덤 드롭이 없어요. 모든 피해량과 악마 구성이 고정이라, 배치와 업그레이드 순서, 스킬 타이밍만으로 승부가 갈려요. <b>추가 전략</b> — 인접 시너지 오라 · 조기 소환 보너스와 골드 이자(100G당 +2.5G, 최대 +12G) · 물리/마법/빙결 저항 · 영웅 이동 50G. <b>웨이브 스케일링</b> — 1~10웨이브는 ×1.0, 11웨이브부터 웨이브마다 체력 +10%·이동속도 +1.2%(20웨이브 = 체력 ×2.0, 이속 ×1.12). 배속 버튼은 1x → 2x → 3x → 4x로 돌아가요.</div>
     </div>
   </section>
@@ -374,7 +400,7 @@ app.innerHTML = `
         <p id="diff-sub">비 내리는 석재 길</p>
       </div>
       <div class="diff-list" id="diff-list"></div>
-      <div class="diff-foot" id="diff-foot">시작 골드 300G — 첫 웨이브부터 <b>티리얼(300G)</b> 또는 <b>기본 영웅 3기(90G×3)</b></div>
+      <div class="diff-foot" id="diff-foot">시작 골드 300G — 첫 웨이브부터 <b>기본 영웅 3기(90G×3)</b>, 티리얼(450G)은 골드를 모아 후반에</div>
     </div>
   </div>
 
@@ -395,7 +421,7 @@ app.innerHTML = `
         <p class="login-msg" id="login-msg" role="status"></p>
         <button class="btn-primary login-submit" id="login-submit" type="button">로그인</button>
       </div>
-      <div class="login-rewards"><b>클리어 보상</b> 노말 ACT I +10 ~ V +50 · 하드 +15 ~ +75 · 헬카우 10웨이브마다 +1 금전</div>
+      <div class="login-rewards"><b>클리어 보상</b> 노말 ACT I +10 ~ V +50 · 하드 +15 ~ +75 · 헬카우 ${HELLCOW_GOLD_EVERY}웨이브마다 +1 금전</div>
     </div>
   </div>
 
@@ -520,10 +546,10 @@ function renderHellCowList() {
       <div class="hell-hero-ico">${I.cow}</div>
       <div>
         <b>헬카우 모드 · 생명 30 · 무제한 웨이브</b>
-        <p>생명 <b>30</b>으로 시작해 웨이브가 끝없이 이어져요. 웨이브마다 <b>지옥 젖소</b>·<b>광란 젖소</b>·<b>새끼 젖소</b> 떼가 몰려오고, 6웨이브부터 정예 <b>광폭 젖소</b>가 섞여 나와요. 10웨이브마다 <b>카우 킹 (The Cow King)</b>이 등장하고, 10단위 구간을 넘길 때마다 <b>외부 금전 +${HELLCOW_CLEAR_GOLD}</b>이 즉시 쌓여요.</p>
+        <p>생명 <b>30</b>으로 시작해 웨이브가 끝없이 이어져요. 웨이브마다 <b>지옥 젖소</b>·<b>광란 젖소</b>·<b>새끼 젖소</b> 떼가 몰려오고, 6웨이브부터 정예 <b>광폭 젖소</b>가 섞여 나와요. 10웨이브마다 <b>카우 킹 (The Cow King)</b>이 등장하고, <b>한 웨이브를 클리어할 때마다 외부 금전 +${HELLCOW_CLEAR_GOLD}</b>이 즉시 쌓여요.</p>
       </div>
     </div>
-    <div class="hell-reward">10웨이브 구간 돌파마다 <b>+${HELLCOW_CLEAR_GOLD} 금전</b> 즉시 누적 · 웨이브 무제한 · 시작 골드 ${HELLCOW_START_GOLD}G</div>
+    <div class="hell-reward">${HELLCOW_GOLD_EVERY}웨이브마다 <b>+${HELLCOW_CLEAR_GOLD} 금전</b> 즉시 누적 · 웨이브 무제한 · 시작 골드 ${HELLCOW_START_GOLD}G</div>
     <div class="hell-scale">단계 배율 ${HELLCOW.map((h) => `<span>${h.level}단계 ×${h.ratio}</span>`).join('<i>→</i>')}</div>
     ${HELLCOW.map(
       (h) => `
@@ -532,7 +558,7 @@ function renderHellCowList() {
         <div class="hr-info">
           <b>${h.name}</b>
           <p>생명 30 · 무제한 · 10웨이브마다 ${h.bossName}</p>
-          <div class="hr-meta"><span>몹 배율 ×${h.ratio}</span><span>체력 ×${h.hpMul}</span><span>10웨이브마다 +${HELLCOW_CLEAR_GOLD} 금전</span></div>
+          <div class="hr-meta"><span>몹 배율 ×${h.ratio}</span><span>체력 ×${h.hpMul}</span><span>${HELLCOW_GOLD_EVERY}웨이브마다 +${HELLCOW_CLEAR_GOLD} 금전</span></div>
         </div>
         <span class="hr-go">${I.play}</span>
       </button>`
@@ -553,7 +579,7 @@ function openDifficulty(i) {
   document.getElementById('diff-act').textContent = stage.act;
   document.getElementById('diff-name').textContent = stage.name;
   document.getElementById('diff-sub').textContent = `${stage.pathName} · 20웨이브 · 최종 보스 ${ENEMIES[ACT_BOSSES[stage.id]].name}`;
-  document.getElementById('diff-foot').innerHTML = `시작 골드 <b>${stage.startGold}G</b> — 첫 웨이브부터 <b>티리얼(300G)</b> 또는 <b>기본 영웅 3기(90G×3)</b> 중 선택!`;
+  document.getElementById('diff-foot').innerHTML = `시작 골드 <b>${stage.startGold}G</b> — 첫 웨이브부터 <b>기본 영웅 3기(90G×3)</b>, 티리얼(<b>450G</b>)은 골드를 모아 후반에!`;
   diffList.innerHTML = DIFFICULTIES.map(
     (d) => `
     <button class="diff-opt ${d.id}" data-diff="${d.id}">
@@ -632,7 +658,7 @@ function startRun(stage, meta = {}) {
     onEnd: (result, stats) => setTimeout(() => showResult(result, stats), 650),
     dmgMul: (type) => account.multiplier(type),
     onHellGold: (total, wave) => {
-      // 10웨이브 구간을 넘길 때마다 외부 금전 +1을 즉시 누적 지급한다.
+      // v2.4: 헬카우는 1웨이브를 클리어할 때마다 외부 금전 +1을 즉시 누적 지급한다.
       if (account.isLoggedIn()) account.addGold(HELLCOW_CLEAR_GOLD);
       toastNotice(`${wave}웨이브 돌파 · 외부 금전 +${HELLCOW_CLEAR_GOLD} (누적 ${total})`);
     },
@@ -902,7 +928,7 @@ fieldCanvas.addEventListener('pointermove', (ev) => {
 // ---------- 시트 ----------
 const buildSheet = document.getElementById('build-sheet');
 const towerSheet = document.getElementById('tower-sheet');
-let sheetCache = { buildOpen: null, towerOpen: null, upText: '', lv: '', dps: '', range: '', trait: '', skill: '', target: '', refund: '', max: null, evo: null, name: '', syn: '', move: '' };
+let sheetCache = { buildOpen: null, towerOpen: null, upText: '', lv: '', dps: '', range: '', trait: '', skill: '', target: '', refund: '', max: null, evo: null, name: '', syn: '', move: '', gems: '', tower: -1 };
 
 function syncSheets() {
   if (!game) return;
@@ -919,7 +945,12 @@ function syncSheets() {
   if (!towerOpen) return;
 
   const tw = game.towers[game.selectedTower];
-  const { def, st, dps, evolved, evoLevel, evoMax, attack, shots, lines } = game.towerStats(tw);
+  if (sheetCache.tower !== game.selectedTower) {
+    sheetCache.tower = game.selectedTower;
+    game.selectedSocket = -1;
+    sheetCache.gems = '';
+  }
+  const { def, st, dps, evolved, evoLevel, evoMax, attack, shots, lines, gem } = game.towerStats(tw);
   const preMax = tw.level >= def.levels.length - 1;
   const tierMax = evoMax || 1;
   const tierMaxed = !!evolved && evoLevel >= tierMax;
@@ -931,11 +962,19 @@ function syncSheets() {
   const nextCost = evoStep ? evoCost : upCost;
   const canAct = !tierMaxed;
   const canPay = canAct && game.gold >= nextCost;
-  const upText = tierMaxed ? 'MAX' : evoStep ? `진화 ${evoCost}G` : evolved ? `진화 강화 ${upCost}G` : `강화 ${upCost}G`;
+  // v2.4: 강화 5단계 — `강화 Lv.2/5·25G` → (Lv.5) `진화!` → `진화강화 Lv.2/5·90G` → `MAX`
+  const lvMax = def.levels.length;
+  const upText = tierMaxed
+    ? 'MAX'
+    : evoStep
+      ? `진화!<small>Lv.${lvMax}/${lvMax} MAX · ${evoCost}G</small>`
+      : evolved
+        ? `진화강화<small>Lv.${evoLevel + 1}/${tierMax} · ${upCost}G</small>`
+        : `강화<small>Lv.${tw.level + 2}/${lvMax} · ${upCost}G</small>`;
   const upKey = `${upText}|${canAct}|${canPay}|${evoStep}`;
   if (sheetCache.upText !== upKey) {
     const btn = document.getElementById('ts-up');
-    btn.textContent = upText;
+    btn.innerHTML = upText;
     btn.disabled = !canAct;
     btn.classList.toggle('max', tierMaxed);
     btn.classList.toggle('evo', evoStep && !tierMaxed);
@@ -944,7 +983,7 @@ function syncSheets() {
     sheetCache.upText = upKey;
     sheetCache.max = tierMaxed;
   }
-  const lvBase = evolved ? `★ 진화 Lv.${evoLevel}${tierMaxed ? ' (MAX)' : ''}` : `Lv.${tw.level + 1}`;
+  const lvBase = evolved ? `★ 진화 Lv.${evoLevel}/${tierMax}${tierMaxed ? ' (MAX)' : ''}` : `Lv.${tw.level + 1}/${def.levels.length}`;
   const mul = account.multiplier(tw.type);
   const lv = mul > 1 ? `${lvBase} · 영구 ${pctText(mul)}` : lvBase;
   if (sheetCache.lv !== lv) {
@@ -1026,12 +1065,13 @@ function syncSheets() {
       : '★ 진화 가능!';
     document.getElementById('ts-evo-desc').textContent = evolved
       ? tierMaxed
-        ? `${def.evolve.skill} · 더 강화할 수 없어요`
-        : `${def.evolve.skill} · 다음 ${upCost}G`
-      : `${def.evolve.skill} · ${def.evolve.effect} · ${evoCost}G`;
+        ? `${def.evolve.skill} · 진화 Lv.${tierMax}/${tierMax} MAX`
+        : `${def.evolve.skill} · 진화 Lv.${evoLevel + 1}/${tierMax} · 다음 ${upCost}G`
+      : `${def.evolve.skill} · ${def.evolve.effect} · Lv.${def.levels.length} MAX에서 ${evoCost}G`;
     row.classList.toggle('ready', evoStep && canPay);
     sheetCache.evo = evoKey;
   }
+  syncGems(tw, gem);
   if (sheetCache.target !== tw.targeting) {
     document.getElementById('ts-target-label').textContent = TARGET_LABEL[tw.targeting];
     sheetCache.target = tw.targeting;
@@ -1043,11 +1083,91 @@ function syncSheets() {
   }
 }
 
+// ---------- v2.4: 타워 시트 보석 소켓 ----------
+function gemBonusText(gems) {
+  const b = gemBonus(gems);
+  const parts = [];
+  if (b.counts.ruby) parts.push(`공격력 +${Math.round((b.dmg - 1) * 100)}%`);
+  if (b.counts.sapphire) parts.push(`공속 +${Math.round((b.haste - 1) * 100)}%`);
+  if (b.counts.emerald) parts.push(`사거리 +${Math.round((b.range - 1) * 100)}%`);
+  if (b.counts.topaz) parts.push(`골드 +${Math.round((b.gold - 1) * 100)}%`);
+  if (b.counts.diamond) parts.push(`보스 피해 +${Math.round((b.boss - 1) * 100)}%`);
+  return parts.join(' · ');
+}
+
+function syncGems(tw) {
+  const socksEl = document.getElementById('ts-sockets');
+  const bagEl = document.getElementById('ts-gem-bag');
+  if (!socksEl || !bagEl || !game || game.selectedTower < 0) return;
+  const gems = game.gemsOf(game.selectedTower);
+  const filled = gems.filter(Boolean).length;
+  const bonusTxt = gemBonusText(gems);
+  const hintEl = document.getElementById('ts-gem-hint');
+  if (hintEl) {
+    hintEl.textContent =
+      game.selectedSocket >= 0 ? '이 소켓에 낄 보석을 고르세요' : bonusTxt ? bonusTxt : '빈 소켓을 눌러 자리를 고르고 보석을 누르세요';
+    hintEl.classList.toggle('on', !!bonusTxt || game.selectedSocket >= 0);
+  }
+  const key = `${game.selectedTower}|${gems.join(',')}|${GEM_ORDER.map((id) => game.gems[id] || 0).join(',')}|${game.selectedSocket}`;
+  if (sheetCache.gems === key) return;
+  sheetCache.gems = key;
+  const countEl = document.getElementById('ts-gem-count');
+  if (countEl) countEl.textContent = `${filled}/${GEM_SOCKETS}`;
+  socksEl.innerHTML = gems
+    .map((gid, i) => {
+      const g = gid ? GEMS[gid] : null;
+      const sel = game.selectedSocket === i ? ' sel' : '';
+      if (g) {
+        return `<button class="gem-socket filled${sel}" data-socket="${i}" type="button" style="--gc:${g.color};--gl:${g.light}" title="${g.name} ${g.effect} (누르면 해제)"><i class="gem-dia"></i><b>${g.name.slice(0, 2)}</b></button>`;
+      }
+      return `<button class="gem-socket empty${sel}" data-socket="${i}" type="button" title="빈 소켓 — 눌러서 자리를 고르세요"><i class="gem-dia"></i><b>빈칸</b></button>`;
+    })
+    .join('');
+  bagEl.innerHTML = GEM_ORDER.map((id) => {
+    const g = GEMS[id];
+    const n = game.gems[id] || 0;
+    return `<button class="gem-chip${n > 0 ? '' : ' none'}" data-gem="${id}" type="button" style="--gc:${g.color};--gl:${g.light}" title="${g.name} — ${g.effect}"${n > 0 ? '' : ' disabled'}>
+      <span class="gc-top"><i class="gem-dia"></i><b>×${n}</b></span><span class="gc-lb">${g.short}</span>
+    </button>`;
+  }).join('');
+}
+
+const gemPanel = document.getElementById('ts-gems');
+if (gemPanel) {
+  gemPanel.addEventListener('click', (ev) => {
+    if (!game || game.selectedTower < 0) return;
+    const tw = game.towers[game.selectedTower];
+    if (!tw) return;
+    const sock = ev.target.closest('[data-socket]');
+    if (sock) {
+      const i = Number(sock.dataset.socket);
+      if (game.gemsOf(game.selectedTower)[i]) {
+        game.unsocketGem(game.selectedTower, i);
+      } else {
+        game.selectedSocket = game.selectedSocket === i ? -1 : i;
+        game.toast(game.selectedSocket >= 0 ? '이 소켓에 낄 보석을 고르세요' : '소켓 선택을 취소했어요', '#8fb0d8');
+      }
+      sheetCache.gems = '';
+      syncGems(tw);
+      syncSheets();
+      return;
+    }
+    const chip = ev.target.closest('[data-gem]');
+    if (chip) {
+      game.socketGem(game.selectedTower, chip.dataset.gem, game.selectedSocket);
+      sheetCache.gems = '';
+      syncGems(tw);
+      syncSheets();
+    }
+  });
+}
+
 document.querySelectorAll('[data-close-sheet]').forEach((btn) => {
   btn.addEventListener('click', () => {
     if (!game) return;
     game.selectedSlot = -1;
     game.selectedTower = -1;
+    game.selectedSocket = -1;
     game.cancelAim();
     syncSheets();
   });
@@ -1194,7 +1314,7 @@ function renderAccountBar() {
         <div class="ab-avatar">${I.user}</div>
         <div class="ab-txt">
           <b>로그인하면 ACT 클리어 시 금전이 쌓여요</b>
-          <small>노말 +10~+50 · 하드 +15~+75 · 헬카우 10웨이브마다 +1 금전</small>
+          <small>노말 +10~+50 · 하드 +15~+75 · 헬카우 ${HELLCOW_GOLD_EVERY}웨이브마다 +1 금전</small>
         </div>
         <span class="ab-go">로그인</span>
       </button>`;
@@ -1501,7 +1621,7 @@ function showResult(result, stats) {
   if (account.isLoggedIn()) {
     moneyEl.className = 'result-money logged';
     if (hell) {
-      moneyEl.innerHTML = `<span class="rm-label">외부 금전 (10웨이브마다 +${HELLCOW_CLEAR_GOLD})</span><b class="rm-plus">+${hellTotal} 금전</b><small>보유 ${total} 금전 · 최고 ${stats.bestWave || 0}웨이브</small>`;
+      moneyEl.innerHTML = `<span class="rm-label">외부 금전 (${HELLCOW_GOLD_EVERY}웨이브마다 +${HELLCOW_CLEAR_GOLD})</span><b class="rm-plus">+${hellTotal} 금전</b><small>보유 ${total} 금전 · 최고 ${stats.bestWave || 0}웨이브</small>`;
     } else {
       moneyEl.innerHTML = win
         ? `<span class="rm-label">클리어 보상</span><b class="rm-plus">+${reward} 금전</b><small>보유 ${total} 금전</small>`
@@ -1573,6 +1693,8 @@ function leaveRun(toHome = false) {
   } else {
     showScreen('stages');
   }
+  // v2.4: 나가기 버튼으로 홈/헬카우로 돌아온 직후 상단 계정 바의 누적 금전을 최신 숫자로 맞춘다.
+  refreshAccountUI();
 }
 document.getElementById('btn-quit').addEventListener('click', () => leaveRun(false));
 document.getElementById('btn-quit-home').addEventListener('click', () => leaveRun(true));
@@ -1642,7 +1764,7 @@ document.addEventListener('click', (ev) => {
   const btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
   if (!btn) return;
   if (btn.id && btn.id.startsWith('btn-mute')) return;
-  if (btn.matches('#ts-up, #ts-evolve, #ts-sell, [data-build], #btn-rush, #skill-meteor, #skill-freeze')) return;
+  if (btn.matches('#ts-up, #ts-evolve, #ts-sell, [data-build], #btn-rush, #skill-meteor, #skill-freeze, [data-gem], [data-socket]')) return;
   sfx('click');
 });
 
@@ -1660,6 +1782,14 @@ window.__sdtd = {
   heroes: HEROES,
   enemies: ENEMIES,
   skills: SKILLS,
+  gems: GEMS,
+  gemOrder: GEM_ORDER,
+  gemSockets: GEM_SOCKETS,
+  gemDropChance: GEM_DROP_CHANCE,
+  gemPityWaves: GEM_PITY_WAVES,
+  gemBonus,
+  hellGoldEvery: HELLCOW_GOLD_EVERY,
+  hellBossEvery: HELLCOW_BOSS_EVERY,
   Game,
   startStage,
   showScreen,

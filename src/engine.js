@@ -1,4 +1,4 @@
-import { FIELD, HEROES, ENEMIES, SKILLS, BOSS_TYPES, waveHpMul, waveSpeedMul, SYNERGIES, SYNERGY_RANGE, WORLD_SCALE, HELLCOW_CLEAR_GOLD, HELLCOW_BOSS_EVERY, HELLCOW_MOB_TYPES, SLOT_TOUCH_RADIUS } from './data.js';
+import { FIELD, HEROES, ENEMIES, SKILLS, BOSS_TYPES, waveHpMul, waveSpeedMul, SYNERGIES, SYNERGY_RANGE, WORLD_SCALE, HELLCOW_CLEAR_GOLD, HELLCOW_GOLD_EVERY, HELLCOW_MOB_TYPES, SLOT_TOUCH_RADIUS, GEMS, GEM_ORDER, GEM_SOCKETS, GEM_DROP_CHANCE, GEM_DROP_BOSS_CHANCE, GEM_PITY_WAVES, gemBonus } from './data.js';
 import { sfx } from './audio.js';
 
 let uid = 1;
@@ -93,6 +93,12 @@ export class Game {
     this.waveIndex = 0;
     this.bestWave = 0;
     this.hellGold = 0;
+    // v2.4: 인게임 보석 가방 — 보석 종류별 개수. 드랍은 시드 고정 난수(운빨 0% 유지·검증 재현성).
+    this.gems = Object.fromEntries(GEM_ORDER.map((id) => [id, 0]));
+    this.gemDrops = 0;
+    this.lastGemWave = 0;
+    this.selectedSocket = -1;
+    this.rngState = (((opts.seed != null ? opts.seed : (stage.id || 1)) * 2654435761) >>> 0) || 1;
     this.phase = 'prep';
     this.nextTimer = 20;
     this.spawnsDone = true;
@@ -295,14 +301,106 @@ export class Game {
       this.stats.earned += interest;
     }
     this.toast(`웨이브 ${n} 클리어 +${bonus}G${interest > 0 ? ` · 이자 +${interest}G` : ''}`, '#7ad18a');
-    if (this.endless && n > 0 && n % HELLCOW_BOSS_EVERY === 0) {
+    // v2.4: 헬카우 외부 금전 — HELLCOW_GOLD_EVERY(1)웨이브를 클리어할 때마다 +1 즉시 지급
+    if (this.endless && n > 0 && n % Math.max(1, HELLCOW_GOLD_EVERY) === 0) {
       this.hellGold += HELLCOW_CLEAR_GOLD;
-      this.toast(`${n}웨이브 구간 돌파! 외부 금전 +${HELLCOW_CLEAR_GOLD} (누적 ${this.hellGold})`, '#e0b45c');
+      this.toast(`${n}웨이브 클리어! 외부 금전 +${HELLCOW_CLEAR_GOLD} (누적 ${this.hellGold})`, '#e0b45c');
       this.pushText(FIELD.w / 2, FIELD.h * 0.3, `외부 금전 +${HELLCOW_CLEAR_GOLD}`, '#e0b45c', 22);
       if (this.onHellGold) this.onHellGold(this.hellGold, n);
     }
+    // v2.4: 보석 천장 — GEM_PITY_WAVES(5)웨이브 동안 한 개도 안 나왔으면 1개 보장
+    if (n - this.lastGemWave >= GEM_PITY_WAVES) {
+      this.dropGem(FIELD.w / 2, FIELD.h * 0.42, true);
+    }
     this.phase = 'prep';
     this.nextTimer = Math.min(this.nextTimer, this.endless ? 3 : 4);
+  }
+
+  // ---------- v2.4: 인게임 보석 소켓 ----------
+  // 운빨 0% 원칙을 지키기 위해 난수는 시드 고정 선형 합동 생성기를 쓴다(같은 스테이지·같은 순서면 늘 같은 결과).
+  nextRandom() {
+    this.rngState = (this.rngState * 1664525 + 1013904223) >>> 0;
+    return this.rngState / 4294967296;
+  }
+
+  /** 보석 1개를 가방에 넣고 캔버스 플로팅 텍스트·토스트·효과음을 낸다. */
+  dropGem(x, y, forced = false) {
+    const id = GEM_ORDER[Math.floor(this.nextRandom() * GEM_ORDER.length) % GEM_ORDER.length];
+    const g = GEMS[id];
+    this.gems[id] = (this.gems[id] || 0) + 1;
+    this.gemDrops += 1;
+    this.lastGemWave = Math.max(this.lastGemWave, this.waveIndex);
+    this.pushText(x, y - 26, `💎 ${g.name} 획득!`, g.color, 15);
+    this.rings.push({ x, y, r: 4, maxR: 46, life: 0.6, maxLife: 0.6, color: g.light, width: 3 });
+    this.rings.push({ x, y, r: 2, maxR: 22, life: 0.36, maxLife: 0.36, color: g.color, width: 5 });
+    this.burst(x, y, g.light, 16, 130);
+    this.burst(x, y, g.color, 8, 90);
+    this.toast(`💎 ${g.name} 획득! (${g.effect})${forced ? ' — 웨이브 보장' : ''}`, g.color);
+    sfx('gem');
+    return id;
+  }
+
+  /** 정예는 35%·보스는 100% 확률로 보석을 떨군다. */
+  maybeDropGem(e) {
+    const isBoss = BOSS_TYPES.has(e.type) || !!e.boss;
+    const isElite = !isBoss && !!e.elite;
+    if (!isBoss && !isElite) return null;
+    const chance = isBoss ? GEM_DROP_BOSS_CHANCE : GEM_DROP_CHANCE;
+    if (this.nextRandom() > chance) return null;
+    return this.dropGem(e.x, e.y - e.r * 0.5);
+  }
+
+  /** 영웅의 소켓 배열(없으면 빈 소켓 배열) */
+  gemsOf(slotIdx) {
+    const tw = this.towers[slotIdx];
+    if (!tw) return new Array(GEM_SOCKETS).fill(null);
+    if (!Array.isArray(tw.gems)) tw.gems = new Array(GEM_SOCKETS).fill(null);
+    return tw.gems;
+  }
+
+  /** 가방의 보석을 빈 소켓(지정 또는 첫 빈칸)에 끼운다. */
+  socketGem(slotIdx, gemId, socketIdx = -1) {
+    const tw = this.towers[slotIdx];
+    if (!tw || !GEMS[gemId]) return false;
+    if (!(this.gems[gemId] > 0)) {
+      this.toast('가방에 없는 보석이에요', '#e2685f');
+      return false;
+    }
+    const gems = this.gemsOf(slotIdx);
+    let idx = socketIdx;
+    if (idx < 0) idx = gems.findIndex((g) => !g);
+    if (idx < 0 || idx >= GEM_SOCKETS) {
+      this.toast(`소켓이 가득 찼어요 (${GEM_SOCKETS}개) — 낀 보석을 눌러 빼세요`, '#e2685f');
+      return false;
+    }
+    if (gems[idx]) {
+      this.toast('이 소켓에는 이미 보석이 있어요', '#e2685f');
+      return false;
+    }
+    const g = GEMS[gemId];
+    gems[idx] = gemId;
+    this.gems[gemId] -= 1;
+    this.selectedSocket = -1;
+    this.rings.push({ x: tw.x, y: tw.y, r: 3, maxR: 34, life: 0.45, maxLife: 0.45, color: g.light, width: 3 });
+    this.burst(tw.x, tw.y - 6, g.light, 12, 90);
+    this.toast(`${HEROES[tw.type].name}에 ${g.name} 장착! ${g.effect}`, g.color);
+    sfx('gem');
+    return true;
+  }
+
+  /** 낀 보석을 빼서 가방에 되돌린다(재장착 자유). */
+  unsocketGem(slotIdx, socketIdx) {
+    const tw = this.towers[slotIdx];
+    if (!tw || !Array.isArray(tw.gems)) return false;
+    const gemId = tw.gems[socketIdx];
+    if (!gemId) return false;
+    tw.gems[socketIdx] = null;
+    this.gems[gemId] = (this.gems[gemId] || 0) + 1;
+    this.selectedSocket = -1;
+    this.burst(tw.x, tw.y - 6, GEMS[gemId].light, 8, 70);
+    this.toast(`${GEMS[gemId].name}을(를) 가방에 되돌렸어요`, GEMS[gemId].color);
+    sfx('click');
+    return true;
   }
 
   updateVisuals(dt) {
@@ -446,6 +544,11 @@ export class Game {
     const syn = this.synergyOf(tw.slot);
     if (syn.dmg !== 1) st = scaleDamage(st, syn.dmg);
     if (syn.haste > 0) st = { ...st, interval: st.interval / (1 + syn.haste) };
+    // v2.4: 소켓 보석 2개 합산 — 루비 피해 · 사파이어 공속(간격 ÷1.2) · 에메랄드 사거리
+    const gem = gemBonus(tw.gems);
+    if (gem.dmg !== 1) st = scaleDamage(st, gem.dmg);
+    if (gem.haste !== 1) st = { ...st, interval: st.interval / gem.haste };
+    if (gem.range !== 1) st = { ...st, range: st.range * gem.range };
     const shots = st.shots || 1;
     const lines = st.lines || 1;
     const attack = (evolved && def.evolve.attack) || def.attack;
@@ -499,6 +602,7 @@ export class Game {
       fan: st.fan || 0,
       evolved,
       dmgMul: mul,
+      gem,
       evoLevel: evolved ? tw.evoLevel || 1 : 0,
       evoMax: def.evolve ? (def.evolve.tiers ? def.evolve.tiers.length : 1) : 0,
       dps,
@@ -658,6 +762,7 @@ export class Game {
         hitIds: new Set(),
         hitR: 5,
         pierceLeft: 1,
+        slot: tw.slot,
         color: def.color,
         dark: def.accent,
         sfx: 'arrow',
@@ -691,6 +796,7 @@ export class Game {
       spearDmg: st.spearDmg || 0,
       spearRange: st.spearRange || 100,
       spearPierce: st.spearPierce || 3,
+      slot: tw.slot,
       color: def.color,
       dark: def.accent,
       sprite: 'javelin',
@@ -699,7 +805,7 @@ export class Game {
     sfx('fire:fury');
   }
 
-  chainLightning(x, y, firstHit, st, def) {
+  chainLightning(x, y, firstHit, st, def, slot = null) {
     const hits = [];
     const used = new Set();
     if (firstHit && !firstHit.dead) used.add(firstHit.id);
@@ -732,7 +838,7 @@ export class Game {
       fromY = next.y;
     }
     for (const h of hits) {
-      this.damageEnemy(h.e, h.dmg, true);
+      this.damageEnemy(h.e, h.dmg, true, { slot });
       this.burst(h.e.x, h.e.y, '#bfe8ff', 5, 90);
     }
     return hits;
@@ -747,7 +853,7 @@ export class Game {
     // 해머딘(블레시드 해머) — 기본부터 작은 망치가 나가고, 진화하면 개수가·위력이 커진다.
     this.fireTyraelHammers(tw, st);
     if (!evolved) return;
-    this.castBlizzard(target.x, target.y, st);
+    this.castBlizzard(target.x, target.y, st, tw.slot);
     const a = Math.atan2(target.y - (tw.y - 12), target.x - tw.x);
     this.projectiles.push({
       kind: 'javelin',
@@ -768,6 +874,7 @@ export class Game {
       spearDmg: st.spearDmg || 24,
       spearRange: st.spearRange || 96,
       spearPierce: st.spearPierce || 3,
+      slot: tw.slot,
       color: def.color,
       dark: def.accent,
       sprite: 'javelin',
@@ -792,6 +899,7 @@ export class Game {
         life: dur,
         hitIds: new Set(),
         spin: 0,
+        slot: tw.slot,
         color: '#ffe6a0',
         dark: def.accent,
         phase: i * 1.1,
@@ -830,6 +938,7 @@ export class Game {
       hitIds: new Set(),
       hitR: 10,
       pierceLeft: 99,
+      slot: tw.slot,
       color: '#a9e2ff',
       dark: def.accent,
       sprite: 'orb',
@@ -837,11 +946,11 @@ export class Game {
     });
     this.burst(sx, sy, '#d8f4ff', 6, 60);
     sfx('fire:snow');
-    if (withBlizzard) this.castBlizzard(target.x, target.y, st);
+    if (withBlizzard) this.castBlizzard(target.x, target.y, st, tw.slot);
   }
 
   // 빙결 장판 폭격: 타겟 위치에 얼음 기둥이 쏟아지며 지속 광역 피해 + 둔화
-  castBlizzard(x, y, st) {
+  castBlizzard(x, y, st, slot = null) {
     this.blizzards.push({
       x: Math.max(20, Math.min(FIELD.w - 20, x)),
       y: Math.max(24, Math.min(FIELD.h - 20, y)),
@@ -853,6 +962,7 @@ export class Game {
       interval: st.blizzInterval || 0.32,
       count: st.blizzCount || 8,
       slow: st.blizzSlow || 0.4,
+      slot,
       seed: this.blizzards.length + 1,
     });
   }
@@ -867,7 +977,7 @@ export class Game {
         for (const e of [...this.enemies]) {
           if (e.dead) continue;
           if (Math.hypot(e.x - b.x, e.y - b.y) > b.r + e.r * 0.6) continue;
-          this.damageEnemy(e, b.dmg, 'freeze');
+          this.damageEnemy(e, b.dmg, 'freeze', { slot: b.slot });
           this.applySlow(e, b.slow, 1.2);
         }
         for (let i = 0; i < 4; i += 1) {
@@ -914,6 +1024,7 @@ export class Game {
           hitIds: new Set(),
           hitR: 4,
           pierceLeft: 1,
+          slot: p.slot,
           color: '#cdefff',
           dark: def.accent,
           sfx: 'snow',
@@ -929,7 +1040,7 @@ export class Game {
     for (const e of [...this.enemies]) {
       if (e.dead) continue;
       if (Math.hypot(e.x - tw.x, e.y - (tw.y - 4)) > st.range + e.r * 0.6) continue;
-      this.damageEnemy(e, st.dmg, false);
+      this.damageEnemy(e, st.dmg, false, { slot: tw.slot });
       this.burst(e.x, e.y, '#ffb27a', 4, 90);
       hits += 1;
     }
@@ -965,6 +1076,7 @@ export class Game {
         life: dur,
         hitIds: new Set(),
         spin: 0,
+        slot: tw.slot,
         color: def.color,
         dark: def.accent,
         phase: i * 0.9,
@@ -991,7 +1103,7 @@ export class Game {
         if (e.dead || h.hitIds.has(e.id)) continue;
         if (Math.hypot(e.x - hx, e.y - hy) <= e.r + 15) {
           h.hitIds.add(e.id);
-          this.damageEnemy(e, h.dmg, true);
+          this.damageEnemy(e, h.dmg, true, { slot: h.slot });
           this.burst(e.x, e.y, '#ffe9a8', 6, 100);
           // v2.3: 적중 시 황금빛 폭발 파동
           this.rings.push({ x: e.x, y: e.y, r: 3, maxR: 28, life: 0.24, maxLife: 0.24, color: '#ffe9a8', width: 3 });
@@ -1036,7 +1148,7 @@ export class Game {
       const perp = Math.abs(-dx * sin + dy * cos);
       if (perp > width * 0.5 + e.r * 0.7) continue;
       hitCount += 1;
-      this.damageEnemy(e, st.dmg, true);
+      this.damageEnemy(e, st.dmg, true, { slot: tw.slot });
       this.burst(e.x, e.y, '#9cf3d0', 5, 80);
     }
 
@@ -1118,7 +1230,7 @@ export class Game {
 
   applyProjectileHit(p, e) {
     const kind = p.dmgKind || (p.magic ? 'magic' : 'physical');
-    this.damageEnemy(e, p.dmg, kind, { ranged: p.kind === 'arrow' || p.kind === 'shard' });
+    this.damageEnemy(e, p.dmg, kind, { ranged: p.kind === 'arrow' || p.kind === 'shard', slot: p.slot });
     if (p.slow > 0) this.applySlow(e, p.slow, p.slowDur);
     if (p.zap) {
       // 번개 창: 맞은 적 옆으로 파지직 튀는 번개
@@ -1134,7 +1246,7 @@ export class Game {
       }
       if (near) {
         this.bolts.push({ points: jagged(e.x, e.y, near.x, near.y, this.time * 3 + near.id), life: 0.16, maxLife: 0.16, color: '168,224,255' });
-        this.damageEnemy(near, p.dmg * 0.45, true);
+        this.damageEnemy(near, p.dmg * 0.45, true, { slot: p.slot });
       }
       this.burst(e.x, e.y, '#d8f2ff', 6, 120);
       sfx('hit:fury');
@@ -1157,17 +1269,17 @@ export class Game {
   impact(p, tgt) {
     if (p.kind === 'javelin') {
       const def = HEROES.amazon;
-      if (tgt) this.damageEnemy(tgt, p.dmg, true);
+      if (tgt) this.damageEnemy(tgt, p.dmg, true, { slot: p.slot });
       this.burst(p.tx, p.ty, '#d9f0ff', 10, 140);
       this.rings.push({ x: p.tx, y: p.ty, r: 4, maxR: 34, life: 0.3, maxLife: 0.3, color: '#a9d8ff', width: 4 });
       this.furyStorm(p);
-      this.chainLightning(p.tx, p.ty, tgt, p, def);
+      this.chainLightning(p.tx, p.ty, tgt, p, def, p.slot);
       sfx('hit:fury');
       this.shake = Math.max(this.shake, 2.5);
       return;
     }
     sfx(`hit:${p.sfx || 'arrow'}`);
-    if (tgt) this.damageEnemy(tgt, p.dmg, p.magic);
+    if (tgt) this.damageEnemy(tgt, p.dmg, p.magic, { slot: p.slot });
     this.burst(p.tx, p.ty, p.color, 6, 100);
   }
 
@@ -1191,6 +1303,7 @@ export class Game {
         hitIds: new Set(),
         hitR: 8,
         pierceLeft: p.spearPierce || 3,
+        slot: p.slot,
         color: '#bfe8ff',
         dark: p.dark,
         zap: true,
@@ -1218,6 +1331,14 @@ export class Game {
     const kind = kindOrMagic === true ? 'magic' : kindOrMagic === false || kindOrMagic == null ? 'physical' : kindOrMagic;
     const resist = resistOf(def, kind, !!opts.ranged);
     let dmg = Math.max(1, amount * (1 - resist));
+    // v2.4: 다이아몬드 — 보스·정예 대상 피해 +35%(소켓 수만큼 합산). 어느 영웅의 피해인지(opts.slot)로 판단.
+    const srcSlot = opts.slot;
+    if (srcSlot != null) e.lastHitSlot = srcSlot;
+    if (srcSlot != null && (BOSS_TYPES.has(e.type) || e.boss || e.elite)) {
+      const tw = this.towers[srcSlot];
+      const dia = tw ? gemBonus(tw.gems).counts.diamond : 0;
+      if (dia > 0) dmg *= 1 + GEMS.diamond.value * dia;
+    }
     if (e.shield > 0) {
       const absorbed = Math.min(e.shield, dmg);
       e.shield -= absorbed;
@@ -1238,7 +1359,11 @@ export class Game {
     e.dead = true;
     const d = ENEMIES[e.type];
     const isBoss = BOSS_TYPES.has(e.type) || !!e.elite;
-    const gold = Math.round(d.gold * (this.stage.goldMul || 1) * (e.elite ? 2.5 : 1));
+    // v2.4: 토파즈 — 해당 영웅이 처치한 적의 골드 +30%(소켓 수만큼 합산)
+    const srcTw = e.lastHitSlot != null ? this.towers[e.lastHitSlot] : null;
+    const topaz = srcTw ? gemBonus(srcTw.gems).counts.topaz : 0;
+    let gold = Math.round(d.gold * (this.stage.goldMul || 1) * (e.elite ? 2.5 : 1));
+    if (topaz > 0) gold = Math.round(gold * (1 + GEMS.topaz.value * topaz));
     this.gold += gold;
     this.stats.earned += gold;
     this.stats.kills += 1;
@@ -1257,6 +1382,8 @@ export class Game {
     } else {
       sfx('kill');
     }
+    // v2.4: 정예·보스 처치 시 보석 드랍(보스 100% · 정예 35%)
+    this.maybeDropGem(e);
     this.enemies = this.enemies.filter((x) => x !== e);
   }
 
@@ -1375,6 +1502,8 @@ export class Game {
       angle: -Math.PI / 2,
       flash: 0,
       born: this.time,
+      // v2.4: 보석 소켓 2칸(빈 소켓은 null)
+      gems: new Array(GEM_SOCKETS).fill(null),
     };
     this.towers[slotIdx] = tw;
     this.recomputeSynergies();
@@ -1501,6 +1630,15 @@ export class Game {
     const tw = this.towers[slotIdx];
     if (!tw) return false;
     const refund = this.sellRefund(slotIdx);
+    // v2.4: 판매해도 낀 보석은 잃지 않고 가방으로 돌아간다.
+    if (Array.isArray(tw.gems)) {
+      tw.gems.forEach((g, i) => {
+        if (g) {
+          this.gems[g] = (this.gems[g] || 0) + 1;
+          tw.gems[i] = null;
+        }
+      });
+    }
     this.gold += refund;
     this.towers[slotIdx] = null;
     this.recomputeSynergies();

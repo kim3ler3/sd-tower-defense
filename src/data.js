@@ -3,7 +3,8 @@ import { MAPS, SLOT_COUNT as MAP_SLOT_COUNT } from './maps.js';
 // v2.1: 배치 슬롯 수(맵마다 45개)
 export const SLOT_COUNT = MAP_SLOT_COUNT;
 
-// 디아블로 II 타워 디펜스 v2.3 — 모든 수치·스테이지 데이터. 난수 없음(운빨 0%) — 모든 값은 고정이다.
+// 디아블로 II 타워 디펜스 v2.4 — 모든 수치·스테이지 데이터. 난수 없음(운빨 0%) — 모든 값은 고정이다.
+// v2.4: 인게임 보석 소켓 5종(루비·사파이어·에메랄드·토파즈·다이아몬드) · 영웅 강화·진화 3단계 → 5단계 · 티리얼 450G·피해 30% 하향 · 헬카우 1웨이브마다 +1 금전
 // v2.3: 인게임 획득 골드 50% 감소(몬스터 처치 보상 전부 절반) · ACT I~V 20웨이브(10 정예 → 20 최종 보스) · 영구강화 1회 50 금전
 // v2.2: 헬카우 모드는 젖소 몹만(지옥 젖소·광란 젖소·새끼 젖소·광폭 젖소) + 10웨이브마다 카우 킹 보스
 // v2.1: 맵 1.5배(585×900) · 티리얼 5스킬 · 헬카우 생명 30·무제한 웨이브 · 슬롯 45개
@@ -32,27 +33,31 @@ export const HEROES = {
     image: A('hero-amazon.png'),
     emoji: '🏹',
     cost: 90,
-    upCost: [60, 110],
+    upCost: [25, 35, 50, 60],
     color: '#d8b46a',
     accent: '#8c6a2f',
     damageType: 'physical',
     attack: 'multishot',
     skill: '멀티샷',
     levels: [
-      { dmg: 9, range: 108, interval: 0.62, shots: 2, spread: 0.20 },
+      { dmg: 9, range: 108, interval: 0.62, shots: 2, spread: 0.2 },
+      { dmg: 11.5, range: 111.5, interval: 0.59, shots: 2, spread: 0.21 },
       { dmg: 14, range: 115, interval: 0.56, shots: 2, spread: 0.22 },
+      { dmg: 17.5, range: 118.5, interval: 0.53, shots: 3, spread: 0.24 },
       { dmg: 21, range: 122, interval: 0.5, shots: 3, spread: 0.26 },
     ],
     evolve: {
       cost: 180,
-      upCost: [220, 320],
+      upCost: [90, 130, 145, 175],
       attack: 'lightningfury',
       skill: '라이트닝 퓨리',
       effect: '번개 투창 + 사방 번개 창 분열 + 연쇄 전기 폭풍',
       desc: '번개 투창이 적에게 꽂히면 사방으로 번개 창이 터지고, 파지직 연쇄 번개가 주변 악마들을 관통해 태워요.',
       tiers: [
-        { dmg: 62, range: 132, interval: 1.0, chains: 5, chainRange: 84, chainFalloff: 0.72, spears: 6, spearDmg: 26, spearRange: 98, spearPierce: 3 },
+        { dmg: 62, range: 132, interval: 1, chains: 5, chainRange: 84, chainFalloff: 0.72, spears: 6, spearDmg: 26, spearRange: 98, spearPierce: 3 },
+        { dmg: 79, range: 136.5, interval: 0.96, chains: 6, chainRange: 88, chainFalloff: 0.74, spears: 7, spearDmg: 32, spearRange: 103, spearPierce: 3 },
         { dmg: 96, range: 141, interval: 0.92, chains: 6, chainRange: 92, chainFalloff: 0.76, spears: 8, spearDmg: 38, spearRange: 108, spearPierce: 3 },
+        { dmg: 123, range: 146, interval: 0.88, chains: 7, chainRange: 97, chainFalloff: 0.79, spears: 9, spearDmg: 46, spearRange: 114, spearPierce: 4 },
         { dmg: 150, range: 151, interval: 0.84, chains: 7, chainRange: 102, chainFalloff: 0.82, spears: 10, spearDmg: 54, spearRange: 120, spearPierce: 4 },
       ],
     },
@@ -65,7 +70,7 @@ export const HEROES = {
     image: A('hero-sorceress.png'),
     emoji: '❄️',
     cost: 90,
-    upCost: [85, 150],
+    upCost: [35, 50, 70, 85],
     color: '#8fd0ea',
     accent: '#367a9c',
     damageType: 'magic',
@@ -74,19 +79,23 @@ export const HEROES = {
     // v2.0: 데미지 1.2배 상향 · 둔화 1.3배 축소(35~65% → 27~50%)
     levels: [
       { dmg: 9.6, range: 150, interval: 1.7, shards: 1, shardDmg: 10.8, slow: 0.269, slowDur: 1.4, orbSpeed: 118 },
+      { dmg: 12, range: 155, interval: 1.65, shards: 2, shardDmg: 12.6, slow: 0.289, slowDur: 1.45, orbSpeed: 121 },
       { dmg: 14.4, range: 160, interval: 1.6, shards: 2, shardDmg: 14.4, slow: 0.308, slowDur: 1.5, orbSpeed: 124 },
+      { dmg: 17.4, range: 165, interval: 1.55, shards: 2, shardDmg: 17.4, slow: 0.327, slowDur: 1.55, orbSpeed: 127 },
       { dmg: 20.4, range: 170, interval: 1.5, shards: 2, shardDmg: 20.4, slow: 0.346, slowDur: 1.6, orbSpeed: 130 },
     ],
     evolve: {
       cost: 240,
-      upCost: [280, 380],
+      upCost: [120, 160, 170, 210],
       attack: 'frozenorbBlizzard',
       skill: '프로즌 오브 + 블리자드',
       effect: '구슬은 그대로 + 타겟 위치에 얼음 기둥 블리자드 폭격',
       desc: '진화해도 프로즌 오브는 원래대로 날아가고, 같은 순간 타겟 자리에 하늘에서 얼음 기둥이 쏟아지는 블리자드가 함께 터져요.',
       tiers: [
-        { dmg: 26.4, range: 180, interval: 1.5, shards: 3, shardDmg: 26.4, slow: 0.423, slowDur: 2.0, orbSpeed: 136, blizzDmg: 26, blizzRadius: 58, blizzInterval: 0.32, blizzDur: 1.3, blizzCount: 8, blizzSlow: 0.4 },
+        { dmg: 26.4, range: 180, interval: 1.5, shards: 3, shardDmg: 26.4, slow: 0.423, slowDur: 2, orbSpeed: 136, blizzDmg: 26, blizzRadius: 58, blizzInterval: 0.32, blizzDur: 1.3, blizzCount: 8, blizzSlow: 0.4 },
+        { dmg: 31.2, range: 185, interval: 1.45, shards: 4, shardDmg: 31.2, slow: 0.443, slowDur: 2.1, orbSpeed: 139, blizzDmg: 32, blizzRadius: 62, blizzInterval: 0.31, blizzDur: 1.35, blizzCount: 9, blizzSlow: 0.415 },
         { dmg: 36, range: 190, interval: 1.4, shards: 4, shardDmg: 36, slow: 0.462, slowDur: 2.2, orbSpeed: 142, blizzDmg: 38, blizzRadius: 66, blizzInterval: 0.3, blizzDur: 1.4, blizzCount: 10, blizzSlow: 0.43 },
+        { dmg: 44.4, range: 196, interval: 1.35, shards: 5, shardDmg: 44.4, slow: 0.481, slowDur: 2.3, orbSpeed: 145, blizzDmg: 47, blizzRadius: 70, blizzInterval: 0.29, blizzDur: 1.45, blizzCount: 11, blizzSlow: 0.445 },
         { dmg: 52.8, range: 202, interval: 1.3, shards: 5, shardDmg: 52.8, slow: 0.5, slowDur: 2.4, orbSpeed: 148, blizzDmg: 56, blizzRadius: 74, blizzInterval: 0.28, blizzDur: 1.5, blizzCount: 12, blizzSlow: 0.46 },
       ],
     },
@@ -99,7 +108,7 @@ export const HEROES = {
     image: A('hero-barbarian.png'),
     emoji: '🪓',
     cost: 90,
-    upCost: [90, 170],
+    upCost: [40, 50, 75, 95],
     color: '#d2734a',
     accent: '#7e3218',
     damageType: 'physical',
@@ -108,18 +117,22 @@ export const HEROES = {
     // v2.0: 사거리 1.5배 (60/66/72 → 90/99/108)
     levels: [
       { dmg: 11, range: 90, interval: 0.6 },
+      { dmg: 14, range: 94.5, interval: 0.58 },
       { dmg: 17, range: 99, interval: 0.56 },
+      { dmg: 21, range: 103.5, interval: 0.54 },
       { dmg: 25, range: 108, interval: 0.52 },
     ],
     evolve: {
       cost: 220,
-      upCost: [260, 360],
+      upCost: [110, 150, 160, 200],
       skill: '휠윈드 강화',
       effect: '회전 반경 1.5배 · 연타 위력 강화',
       desc: '회오리 베기가 넓어지고 무거워져, 길목에 몰린 무리를 통째로 갈아버려요.',
       tiers: [
         { dmg: 34, range: 120, interval: 0.5 },
+        { dmg: 42, range: 126, interval: 0.48 },
         { dmg: 50, range: 132, interval: 0.46 },
+        { dmg: 63, range: 139, interval: 0.44 },
         { dmg: 76, range: 146, interval: 0.42 },
       ],
     },
@@ -132,7 +145,7 @@ export const HEROES = {
     image: A('hero-paladin.png'),
     emoji: '🔨',
     cost: 90,
-    upCost: [100, 180],
+    upCost: [40, 60, 80, 100],
     color: '#e8d48c',
     accent: '#9a7c22',
     damageType: 'magic',
@@ -140,19 +153,23 @@ export const HEROES = {
     skill: '블레시드 해머',
     levels: [
       { dmg: 22, range: 104, interval: 1.25, hammers: 1, hammerDur: 1.25 },
+      { dmg: 28, range: 108.5, interval: 1.2, hammers: 1, hammerDur: 1.23 },
       { dmg: 34, range: 113, interval: 1.15, hammers: 1, hammerDur: 1.2 },
+      { dmg: 42, range: 117.5, interval: 1.1, hammers: 1, hammerDur: 1.17 },
       { dmg: 50, range: 122, interval: 1.05, hammers: 1, hammerDur: 1.15 },
     ],
     evolve: {
       cost: 260,
-      upCost: [300, 420],
+      upCost: [125, 175, 190, 230],
       skill: '블레시드 해머 강화',
       effect: '망치 2~3개 + 빛나는 신성 후광 오라',
       desc: '축복받은 망치가 두세 개로 늘어 서로 다른 나선을 그리며 사방을 정화해요. 망치마다 황금빛 후광과 빛 잔상이 따라붙어요.',
       angel: true,
       tiers: [
-        { dmg: 46, range: 130, interval: 1.0, hammers: 2, hammerDur: 1.15 },
+        { dmg: 46, range: 130, interval: 1, hammers: 2, hammerDur: 1.15 },
+        { dmg: 56, range: 134, interval: 0.97, hammers: 2, hammerDur: 1.13 },
         { dmg: 66, range: 138, interval: 0.94, hammers: 2, hammerDur: 1.1 },
+        { dmg: 81, range: 143, interval: 0.9, hammers: 3, hammerDur: 1.08 },
         { dmg: 96, range: 148, interval: 0.86, hammers: 3, hammerDur: 1.05 },
       ],
     },
@@ -165,7 +182,7 @@ export const HEROES = {
     image: A('hero-necromancer.png'),
     emoji: '💀',
     cost: 90,
-    upCost: [95, 165],
+    upCost: [40, 55, 75, 90],
     color: '#8fe0bd',
     accent: '#2f7a5e',
     damageType: 'magic',
@@ -173,12 +190,14 @@ export const HEROES = {
     skill: '본 스피어',
     levels: [
       { dmg: 26, range: 168, interval: 1.6, width: 20, lines: 1 },
+      { dmg: 34, range: 173.5, interval: 1.55, width: 21, lines: 1 },
       { dmg: 42, range: 179, interval: 1.5, width: 22, lines: 1 },
+      { dmg: 54, range: 185, interval: 1.45, width: 23, lines: 1 },
       { dmg: 66, range: 191, interval: 1.4, width: 24, lines: 1 },
     ],
     evolve: {
       cost: 300,
-      upCost: [320, 440],
+      upCost: [135, 185, 200, 240],
       skill: '본 스피어 3줄 부채꼴',
       effect: '뼈 창 1줄 → 3줄 부채꼴 관통',
       desc: '진화하면 뼈 창이 부채꼴로 세 갈래 뻗어 나가, 길목을 넓게 덮으며 지나가는 악마를 죄다 꿰뚫어요.',
@@ -186,7 +205,9 @@ export const HEROES = {
       // 낮춰 3줄 합계는 약 +11%만 강해지게 맞췄다(과도한 폭증 방지).
       tiers: [
         { dmg: 68, range: 202, interval: 1.3, width: 26, lines: 3, fan: 0.18 },
+        { dmg: 86, range: 208, interval: 1.25, width: 27, lines: 3, fan: 0.18 },
         { dmg: 104, range: 214, interval: 1.2, width: 28, lines: 3, fan: 0.18 },
+        { dmg: 128, range: 221, interval: 1.15, width: 30, lines: 3, fan: 0.18 },
         { dmg: 152, range: 228, interval: 1.1, width: 32, lines: 3, fan: 0.18 },
       ],
     },
@@ -199,8 +220,10 @@ export const HEROES = {
     desc: '정의의 대천사. 프로즌 오브와 멀티샷에 해머딘의 축복받은 망치까지 쏘고, 진화하면 블리자드·라이트닝 퓨리까지 5개 스킬이 한꺼번에 터져요.',
     image: A('hero-tyrael.png'),
     emoji: '🪽',
-    cost: 300,
-    upCost: [180, 300],
+    // v2.4: OP 밸런스 조절 — 소환 300G → 450G(시작 300G에서는 바로 못 뽑고 모아서 뽑는 후반 스페셜).
+    // 모든 티어의 피해 수치(dmg·shardDmg·blizzDmg·hammerDmg·furDmg·spearDmg)는 v2.3 대비 ×0.7(-30%).
+    cost: 450,
+    upCost: [75, 105, 135, 165],
     color: '#ffe6a0',
     accent: '#a9761c',
     damageType: 'magic',
@@ -210,25 +233,108 @@ export const HEROES = {
     // v2.1: 전체 DPS를 기존의 50%로 내리고, 그 안에서 해머딘(블레시드 해머) 몫을 떼어 5번째 스킬로 넣었다.
     // dps = (dmg*shots + shardDmg*shards*3 + dmg*2 + hammerDmg*hammers) / interval → 옛 값의 정확히 0.5
     levels: [
-      { dmg: 3.9, range: 168, interval: 1.5, shots: 2, spread: 0.2, shards: 2, shardDmg: 4.4, slow: 0.3, slowDur: 1.5, orbSpeed: 132, hammerDmg: 9.25, hammers: 1, hammerRange: 92, hammerDur: 0.9 },
-      { dmg: 5.95, range: 178, interval: 1.36, shots: 2, spread: 0.22, shards: 2, shardDmg: 5.9, slow: 0.33, slowDur: 1.6, orbSpeed: 138, hammerDmg: 13, hammers: 1, hammerRange: 98, hammerDur: 0.92 },
-      { dmg: 8.6, range: 188, interval: 1.24, shots: 3, spread: 0.24, shards: 3, shardDmg: 8.35, slow: 0.36, slowDur: 1.7, orbSpeed: 144, hammerDmg: 26, hammers: 1, hammerRange: 104, hammerDur: 0.95 },
+      { dmg: 2.73, range: 168, interval: 1.5, shots: 2, spread: 0.2, shards: 2, shardDmg: 3.08, slow: 0.3, slowDur: 1.5, orbSpeed: 132, hammerDmg: 6.48, hammers: 1, hammerRange: 92, hammerDur: 0.9 },
+      { dmg: 3.45, range: 173, interval: 1.43, shots: 2, spread: 0.21, shards: 2, shardDmg: 3.61, slow: 0.315, slowDur: 1.55, orbSpeed: 135, hammerDmg: 7.79, hammers: 1, hammerRange: 95, hammerDur: 0.91 },
+      { dmg: 4.17, range: 178, interval: 1.36, shots: 2, spread: 0.22, shards: 2, shardDmg: 4.13, slow: 0.33, slowDur: 1.6, orbSpeed: 138, hammerDmg: 9.1, hammers: 1, hammerRange: 98, hammerDur: 0.92 },
+      { dmg: 5.1, range: 183, interval: 1.3, shots: 3, spread: 0.23, shards: 3, shardDmg: 4.99, slow: 0.345, slowDur: 1.65, orbSpeed: 141, hammerDmg: 13.65, hammers: 1, hammerRange: 101, hammerDur: 0.94 },
+      { dmg: 6.02, range: 188, interval: 1.24, shots: 3, spread: 0.24, shards: 3, shardDmg: 5.85, slow: 0.36, slowDur: 1.7, orbSpeed: 144, hammerDmg: 18.2, hammers: 1, hammerRange: 104, hammerDur: 0.95 },
     ],
     evolve: {
       cost: 420,
-      upCost: [320, 460],
+      upCost: [135, 185, 205, 255],
       attack: 'tyraelEvo',
       skill: '5스킬 동시 발동',
       effect: '프로즌 오브 + 블리자드 + 멀티샷 + 라이트닝 퓨리 + 블레시드 해머',
       desc: '진화하면 프로즌 오브·블리자드·멀티샷·라이트닝 퓨리·블레시드 해머 5개 스킬이 같은 순간 동시에 발동해요.',
       tiers: [
-        { dmg: 8.6, range: 196, interval: 1.18, shots: 3, spread: 0.24, shards: 3, shardDmg: 9, slow: 0.38, slowDur: 1.8, orbSpeed: 148, hammerDmg: 32.3, hammers: 2, hammerRange: 112, hammerDur: 1.0, furDmg: 25.4, chains: 4, chainRange: 84, chainFalloff: 0.74, spears: 5, spearDmg: 11.5, spearRange: 98, spearPierce: 3, blizzDmg: 12.3, blizzRadius: 62, blizzInterval: 0.3, blizzDur: 1.4, blizzCount: 9, blizzSlow: 0.42 },
-        { dmg: 12.3, range: 206, interval: 1.1, shots: 3, spread: 0.26, shards: 4, shardDmg: 12.3, slow: 0.42, slowDur: 1.9, orbSpeed: 152, hammerDmg: 55.6, hammers: 2, hammerRange: 118, hammerDur: 1.02, furDmg: 39.4, chains: 5, chainRange: 92, chainFalloff: 0.78, spears: 6, spearPierce: 3, spearDmg: 16.4, spearRange: 108, blizzDmg: 18, blizzRadius: 68, blizzInterval: 0.28, blizzDur: 1.5, blizzCount: 11, blizzSlow: 0.45 },
-        { dmg: 17.6, range: 216, interval: 1.02, shots: 4, spread: 0.28, shards: 5, shardDmg: 17.6, slow: 0.46, slowDur: 2.0, orbSpeed: 156, hammerDmg: 92, hammers: 3, hammerRange: 124, hammerDur: 1.05, furDmg: 57.4, chains: 6, chainRange: 100, chainFalloff: 0.82, spears: 8, spearPierce: 4, spearDmg: 23, spearRange: 118, blizzDmg: 25.4, blizzRadius: 74, blizzInterval: 0.26, blizzDur: 1.6, blizzCount: 13, blizzSlow: 0.48 },
+        { dmg: 6.02, range: 196, interval: 1.18, shots: 3, spread: 0.24, shards: 3, shardDmg: 6.3, slow: 0.38, slowDur: 1.8, orbSpeed: 148, hammerDmg: 22.61, hammers: 2, hammerRange: 112, hammerDur: 1, furDmg: 17.78, chains: 4, chainRange: 84, chainFalloff: 0.74, spears: 5, spearDmg: 8.05, spearRange: 98, spearPierce: 3, blizzDmg: 8.61, blizzRadius: 62, blizzInterval: 0.3, blizzDur: 1.4, blizzCount: 9, blizzSlow: 0.42 },
+        { dmg: 7.32, range: 201, interval: 1.14, shots: 3, spread: 0.25, shards: 4, shardDmg: 7.46, slow: 0.4, slowDur: 1.85, orbSpeed: 150, hammerDmg: 30.77, hammers: 2, hammerRange: 115, hammerDur: 1.01, furDmg: 22.68, chains: 5, chainRange: 88, chainFalloff: 0.76, spears: 6, spearDmg: 9.77, spearRange: 103, spearPierce: 3, blizzDmg: 10.61, blizzRadius: 65, blizzInterval: 0.29, blizzDur: 1.45, blizzCount: 10, blizzSlow: 0.435 },
+        { dmg: 8.61, range: 206, interval: 1.1, shots: 3, spread: 0.26, shards: 4, shardDmg: 8.61, slow: 0.42, slowDur: 1.9, orbSpeed: 152, hammerDmg: 38.92, hammers: 2, hammerRange: 118, hammerDur: 1.02, furDmg: 27.58, chains: 5, chainRange: 92, chainFalloff: 0.78, spears: 6, spearPierce: 3, spearDmg: 11.48, spearRange: 108, blizzDmg: 12.6, blizzRadius: 68, blizzInterval: 0.28, blizzDur: 1.5, blizzCount: 11, blizzSlow: 0.45 },
+        { dmg: 10.47, range: 211, interval: 1.06, shots: 4, spread: 0.27, shards: 5, shardDmg: 10.47, slow: 0.44, slowDur: 1.95, orbSpeed: 154, hammerDmg: 51.66, hammers: 3, hammerRange: 121, hammerDur: 1.04, furDmg: 33.88, chains: 6, chainRange: 96, chainFalloff: 0.8, spears: 7, spearPierce: 4, spearDmg: 13.79, spearRange: 113, blizzDmg: 15.19, blizzRadius: 71, blizzInterval: 0.27, blizzDur: 1.55, blizzCount: 12, blizzSlow: 0.465 },
+        { dmg: 12.32, range: 216, interval: 1.02, shots: 4, spread: 0.28, shards: 5, shardDmg: 12.32, slow: 0.46, slowDur: 2, orbSpeed: 156, hammerDmg: 64.4, hammers: 3, hammerRange: 124, hammerDur: 1.05, furDmg: 40.18, chains: 6, chainRange: 100, chainFalloff: 0.82, spears: 8, spearPierce: 4, spearDmg: 16.1, spearRange: 118, blizzDmg: 17.78, blizzRadius: 74, blizzInterval: 0.26, blizzDur: 1.6, blizzCount: 13, blizzSlow: 0.48 },
       ],
     },
   },
 };
+
+// ---------------- v2.4: 인게임 보석(소켓) ----------------
+// 영웅 하나에 소켓 2개. 보석은 정예·보스 처치로 인게임 가방(game.gems)에 모이고,
+// 타워 시트에서 자유롭게 끼우고 뺄 수 있다(뺄 때는 가방으로 돌아간다).
+export const GEM_SOCKETS = 2;
+// 정예 처치 35% · 보스 처치 100% · 5웨이브 동안 한 개도 없으면 1개 보장(천장)
+export const GEM_DROP_CHANCE = 0.35;
+export const GEM_DROP_BOSS_CHANCE = 1;
+export const GEM_PITY_WAVES = 5;
+
+export const GEMS = {
+  ruby: {
+    id: 'ruby',
+    name: '루비',
+    color: '#e0433a',
+    light: '#ffb4a2',
+    effect: '공격력 +20%',
+    short: '공격력',
+    value: 0.2,
+  },
+  sapphire: {
+    id: 'sapphire',
+    name: '사파이어',
+    color: '#3a72e0',
+    light: '#a8c8ff',
+    effect: '공격 속도 +20%',
+    short: '공속',
+    value: 0.2,
+  },
+  emerald: {
+    id: 'emerald',
+    name: '에메랄드',
+    color: '#2fa862',
+    light: '#a2f0bc',
+    effect: '사거리 +15%',
+    short: '사거리',
+    value: 0.15,
+  },
+  topaz: {
+    id: 'topaz',
+    name: '토파즈',
+    color: '#e8b93a',
+    light: '#ffeaa0',
+    effect: '처치 골드 +30%',
+    short: '골드',
+    value: 0.3,
+  },
+  diamond: {
+    id: 'diamond',
+    name: '다이아몬드',
+    color: '#cfe6ff',
+    light: '#ffffff',
+    effect: '보스·정예 피해 +35%',
+    short: '보스 피해',
+    value: 0.35,
+  },
+};
+
+export const GEM_ORDER = ['ruby', 'sapphire', 'emerald', 'topaz', 'diamond'];
+
+/**
+ * 소켓에 낀 보석 배열(최대 2개, 빈 소켓은 null)의 합산 효과.
+ * 같은 보석을 2개 끼우면 %가 그대로 더해진다(루비 2개 = 공격력 +40%).
+ */
+export function gemBonus(gemList) {
+  const counts = { ruby: 0, sapphire: 0, emerald: 0, topaz: 0, diamond: 0 };
+  for (const id of gemList || []) {
+    if (id && counts[id] != null) counts[id] += 1;
+  }
+  return {
+    counts,
+    dmg: 1 + GEMS.ruby.value * counts.ruby,
+    haste: 1 + GEMS.sapphire.value * counts.sapphire,
+    range: 1 + GEMS.emerald.value * counts.emerald,
+    gold: 1 + GEMS.topaz.value * counts.topaz,
+    boss: 1 + GEMS.diamond.value * counts.diamond,
+    total: counts.ruby + counts.sapphire + counts.emerald + counts.topaz + counts.diamond,
+  };
+}
 
 // ---------------- 악마 14종 (v1.0 6종 + 신규 8종) ----------------
 // v2.2: 헬카우 모드 전용 젖소 4종(지옥 젖소·광란 젖소·새끼 젖소·광폭 젖소) + 카우 킹 보스를 더했다.
@@ -766,9 +872,10 @@ export function withDifficulty(stage, diffId) {
 }
 
 // ---------------- 신규 모드: 헬카우 모드 (Hell Cow Mode) ----------------
-// v2.1: 생명 30 · 웨이브 무제한(Endless). 1, 2, 3… 끝없이 이어지고,
-// 10웨이브마다(10·20·30·40…) 지옥소 대왕이 등장하며 그 10단위 구간을 넘길 때마다
-// 외부 금전 +1이 즉시 누적 지급된다. 생명이 0이 되면 패배(최고 도달 웨이브 기록).
+// v2.4: 생명 30 · 웨이브 무제한(Endless). 1, 2, 3… 끝없이 이어지고,
+// 10웨이브마다(10·20·30·40…) 카우 킹이 등장하며, 외부 금전은 **1웨이브를 클리어할 때마다 +1**이
+// 즉시 누적 지급된다(보스 등장 주기 HELLCOW_BOSS_EVERY와 금전 지급 주기 HELLCOW_GOLD_EVERY를 분리).
+// 생명이 0이 되면 패배(최고 도달 웨이브 기록).
 // 단계 시작 배율은 0.64 → 0.832 → 1.0816 → 1.40608 → 1.827904, 10웨이브마다 ×1.3씩 더 강해진다.
 export const HELLCOW_RATIO = 1.3;
 // v2.3.2: 1~5단계 전 젖소 체력 20% 추가 하향 — 단계 배율 ×0.8(누적 곱 ×0.64).
@@ -779,6 +886,8 @@ export const HELLCOW_CLEAR_GOLD = 1;
 export const HELLCOW_START_GOLD = 300;
 export const HELLCOW_LIVES = 30;
 export const HELLCOW_BOSS_EVERY = 10;
+// v2.4: 금전 지급 주기 — 1웨이브를 클리어할 때마다 외부 금전 +1(보스 등장 주기와 분리)
+export const HELLCOW_GOLD_EVERY = 1;
 
 // v2.2: 헬카우 모드에는 악마가 나오지 않는다 — 지옥 젖소(Hell Bovine) 무리와
 // 10웨이브마다 등장하는 카우 킹(The Cow King)뿐이다.
@@ -895,7 +1004,7 @@ export function hellCowStage(level) {
     act: `HELL ${info.level}`,
     name: `헬카우 ${info.level}단계`,
     pathName: info.name,
-    tagline: `생명 30 · 웨이브 무제한 — 10웨이브마다 ${info.bossName}, 구간 돌파마다 +1 금전`,
+    tagline: `생명 30 · 웨이브 무제한 — ${HELLCOW_GOLD_EVERY}웨이브마다 +1 금전, 10웨이브마다 ${info.bossName}`,
     mode: 'hellcow',
     hellLevel: info.level,
     hellRatio: info.ratio,

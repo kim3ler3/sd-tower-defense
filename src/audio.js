@@ -895,6 +895,17 @@ const SFX = {
       noise(c, t, { type: 'highpass', freq: 6200, dur: 0.09, gain: 0.022 * g, dest: d });
     },
   },
+  // v2.4: 보석 획득 — 수정이 맑게 울리는 소리
+  gem: {
+    cd: 0.18,
+    pri: 2,
+    play: (c, t, d, g) => {
+      [84, 88, 91].forEach((m, i) => pluck(c, d, t + i * 0.055, m, 0.3, 0.048 * g));
+      bell(c, d, t + 0.16, 96, 0.017 * g, 1.25);
+      bell(c, d, t + 0.27, 100, 0.011 * g, 1.0, 0.26);
+      noise(c, t, { type: 'highpass', freq: 7200, dur: 0.18, gain: 0.014 * g, dest: d });
+    },
+  },
   wave: {
     cd: 0.6,
     pri: 2,

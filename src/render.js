@@ -1,4 +1,4 @@
-import { FIELD, HEROES, ENEMIES, BOSS_TYPES, SKILLS } from './data.js';
+import { FIELD, HEROES, ENEMIES, BOSS_TYPES, SKILLS, GEMS, GEM_SOCKETS } from './data.js';
 
 const TAU = Math.PI * 2;
 
@@ -909,10 +909,13 @@ function drawHero(ctx, tw, t, selected, th) {
   }
   ctx.restore();
 
-  // 레벨 별 (진화 전)
+  // 레벨 별 (진화 전) — v2.4: 강화 5단계까지 늘어나 별을 가운데 정렬한다.
   if (!evolved) {
-    for (let i = 0; i <= tw.level; i += 1) {
-      starPath(ctx, -7 + i * 7, -h - 4, 5, 3.8, 1.5, 0);
+    const n = tw.level + 1;
+    const step = 6.4;
+    for (let i = 0; i < n; i += 1) {
+      const x = (i - (n - 1) / 2) * step;
+      starPath(ctx, x, -h - 4, 5, 3.8, 1.5, 0);
       ctx.fillStyle = '#e8c46a';
       ctx.fill();
       ctx.strokeStyle = 'rgba(90,64,20,0.7)';
@@ -920,18 +923,67 @@ function drawHero(ctx, tw, t, selected, th) {
       ctx.stroke();
     }
   } else {
-    // 진화 단계 표식
+    // 진화 단계 표식 — 진화 5단계(MAX)까지 점을 찍는다.
     const y = -h - 8;
     const tier = tw.evoLevel || 1;
+    const tierMax = (HEROES[tw.type].evolve && HEROES[tw.type].evolve.tiers ? HEROES[tw.type].evolve.tiers.length : 1) || 1;
+    const step = tierMax > 3 ? 6 : 7;
     starPath(ctx, 0, y, 6, 6.4, 2.6, t * 0.6);
     ctx.fillStyle = '#f0d488';
     ctx.fill();
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < tierMax; i += 1) {
       const on = i < tier;
-      circle(ctx, (i - 1) * 7, y + 9, on ? 2.1 : 1.5);
+      circle(ctx, (i - (tierMax - 1) / 2) * step, y + 9, on ? 2.1 : 1.5);
       ctx.fillStyle = on ? '#ffe9a8' : 'rgba(255,255,255,0.22)';
       ctx.fill();
     }
+  }
+
+  // v2.4: 소켓에 낀 보석 — 영웅 발밑에 작은 다이아몬드(최대 2개)가 반짝인다.
+  const socketed = (tw.gems || []).filter(Boolean).slice(0, GEM_SOCKETS);
+  if (socketed.length) {
+    socketed.forEach((gid, i) => {
+      const g = GEMS[gid];
+      if (!g) return;
+      const gx = (i - (socketed.length - 1) / 2) * 10;
+      const gy = 10 + Math.sin(t * 2.8 + i * 1.9 + tw.slot) * 1.3;
+      const pulse = 0.68 + Math.sin(t * 4.2 + i * 2.3 + tw.slot) * 0.32;
+      // 발밑 광채
+      ctx.globalAlpha = 0.5 * pulse;
+      ctx.fillStyle = g.light;
+      circle(ctx, gx, gy, 6.5 * (0.8 + pulse * 0.35));
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // 다이아몬드
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - 4);
+      ctx.lineTo(gx + 3, gy - 0.4);
+      ctx.lineTo(gx, gy + 4);
+      ctx.lineTo(gx - 3, gy - 0.4);
+      ctx.closePath();
+      ctx.fillStyle = g.color;
+      ctx.fill();
+      ctx.strokeStyle = g.light;
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      // 안쪽 하프라인
+      ctx.beginPath();
+      ctx.moveTo(gx - 2.1, gy - 0.4);
+      ctx.lineTo(gx, gy - 3);
+      ctx.lineTo(gx + 2.1, gy - 0.4);
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+      // 반짝임
+      const sp = (t * 1.6 + i * 0.5 + tw.slot * 0.13) % 1;
+      if (sp < 0.35) {
+        ctx.globalAlpha = 1 - sp / 0.35;
+        starPath(ctx, gx + 3.6, gy - 4.2, 4, 2.6, 0.9, t);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    });
   }
 
   // 스페셜 영웅(티리얼) 금빛 천사 배지
@@ -2458,10 +2510,11 @@ export function drawGame(ctx, game, bg, t, scale) {
     ctx.globalAlpha = Math.max(0, a);
     ctx.font = '800 15px "Jua","Apple SD Gothic Neo",system-ui,sans-serif';
     ctx.textAlign = 'center';
-    const y = 92 + i * 30;
+    // v2.4: 보석 획득 토스트가 겹쳐 보이지 않게 간격을 조금 넓혔다.
+    const y = 92 + i * 36;
     const w = ctx.measureText(toast.text).width + 34;
     ctx.fillStyle = 'rgba(12,9,7,0.9)';
-    rr(ctx, FIELD.w / 2 - w / 2, y - 18, w, 27, 6);
+    rr(ctx, FIELD.w / 2 - w / 2, y - 19, w, 29, 6);
     ctx.fill();
     ctx.strokeStyle = 'rgba(200,162,74,0.7)';
     ctx.lineWidth = 1.4;

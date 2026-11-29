@@ -2729,3 +2729,209 @@ button {
   padding: 0 6px;
   font-size: 9.5px;
 }
+
+/* ================= v2.4: 보석 소켓 (타워 시트) ================= */
+.ts-gems {
+  margin: 0 0 6px;
+  padding: 4px 7px 5px;
+  border: 1px solid rgba(120, 150, 200, 0.28);
+  border-radius: 5px;
+  background: linear-gradient(90deg, rgba(90, 140, 210, 0.12), rgba(90, 140, 210, 0.02));
+}
+
+.ts-gem-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.ts-gem-head b {
+  font-size: 10.5px;
+  color: #cfe0f4;
+  white-space: nowrap;
+}
+
+.ts-gem-head b em {
+  font-style: normal;
+  color: #8fd8ff;
+  font-size: 10px;
+}
+
+.ts-gem-head span {
+  flex: 1;
+  min-width: 0;
+  font-size: 8.5px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+.ts-gem-head span.on {
+  color: #ffe0a0;
+}
+
+.ts-gem-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ts-sockets {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.gem-socket {
+  width: 44px;
+  height: 26px;
+  border-radius: 4px;
+  border: 1px dashed rgba(140, 160, 190, 0.45);
+  background: rgba(10, 12, 16, 0.7);
+  color: #8a94a4;
+  font-size: 8.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 2px;
+  overflow: hidden;
+}
+
+.gem-socket b {
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.gem-socket.filled {
+  border: 1px solid var(--gc, #888);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.35)), #14161c;
+  color: var(--gl, #cfe6ff);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.6), 0 0 6px -1px var(--gc, #888);
+}
+
+.gem-socket.sel {
+  border-color: #ffe9a8;
+  box-shadow: 0 0 0 1px #ffe9a8, 0 0 10px rgba(255, 220, 140, 0.6);
+  animation: btnGlow 1.4s ease-in-out infinite;
+}
+
+.gem-dia {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  transform: rotate(45deg);
+  border-radius: 1px;
+  background: var(--gc, #7a8390);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 0 5px -1px var(--gc, #7a8390);
+}
+
+.gem-socket.empty .gem-dia {
+  background: #2c3138;
+  box-shadow: none;
+}
+
+.ts-bag {
+  display: flex;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.gem-chip {
+  flex: 1 1 0;
+  max-width: 44px;
+  min-width: 0;
+  height: 26px;
+  border-radius: 4px;
+  border: 1px solid rgba(130, 145, 170, 0.35);
+  background: linear-gradient(180deg, #191c22, #0e1014);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0;
+  color: var(--gl, #d8e4f4);
+}
+
+.gem-chip .gc-top {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.gem-chip .gc-top b {
+  font-size: 8.5px;
+  font-weight: 700;
+}
+
+.gem-chip .gc-lb {
+  font-size: 7px;
+  color: var(--dim);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.gem-chip.none {
+  opacity: 0.4;
+  filter: grayscale(0.8);
+}
+
+.gem-chip:not(.none) {
+  border-color: var(--gc, #8899aa);
+  box-shadow: 0 0 7px -2px var(--gc, #8899aa);
+}
+
+/* 도감 보석 카드 */
+.gem-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+.gem-card {
+  flex: 1 1 46%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line-soft);
+  border-left: 2px solid var(--gc, #8899aa);
+  border-radius: 4px;
+  background: #13100c;
+  padding: 5px 6px;
+}
+
+.gem-card .gem-dia {
+  width: 11px;
+  height: 11px;
+}
+
+.gem-card b {
+  display: block;
+  font-size: 11px;
+  color: #f0e6d0;
+}
+
+.gem-card span {
+  display: block;
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+/* 강화 버튼 2줄 라벨 (강화 Lv.2/5 · 25G) */
+.up-btn small {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  opacity: 0.85;
+  margin-top: 1px;
+}
