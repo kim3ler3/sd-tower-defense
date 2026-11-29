@@ -346,9 +346,8 @@ async function skillShot(type, name, opts = {}) {
     const slot = opts.slot ?? 16;
     g.buildTower(slot, type);
     const tw = g.towers[slot];
-    tw.level = 3;
+    tw.level = 2; // Lv.3
     if (!opts.noEvolve) {
-      tw.level = 2;
       g.evolveTower(slot);
       tw.evoLevel = 3;
     }
