@@ -757,6 +757,45 @@ check('보석 줄이 시트 폭을 넘지 않음 (가방 넘침 0px)', layout.ge
 await shot('15-sheet-layout');
 
 }
+if (want(3)) {
+// ================= 11) 실전 전투 스모크 (6영웅 풀강화·소켓 장착 상태) =================
+const smoke = await page.evaluate(() => {
+  const S = window.__sdtd;
+  S.account.resetAll();
+  S.account.signUp('smoke24', '1234');
+  S.startStage(0, 'normal');
+  const g = S.game;
+  g.gold = 100000;
+  const types = ['amazon', 'sorceress', 'barbarian', 'paladin', 'necromancer', 'tyrael'];
+  types.forEach((type, k) => {
+    const slot = k * 4 + 6;
+    g.buildTower(slot, type);
+    if (!g.towers[slot]) return;
+    while (g.upgradeTower(slot)) {}
+    g.evolveTower(slot);
+    while (g.tierUpTower(slot)) {}
+    g.towers[slot].gems = [S.gemOrder[k % 5], S.gemOrder[(k + 2) % 5]];
+  });
+  g.paused = false;
+  g.speed = 3;
+  g.callWave(true);
+  for (let i = 0; i < 6000 && g.waveIndex < 8 && !g.finished; i += 1) g.update(0.05);
+  return {
+    wave: g.waveIndex,
+    kills: g.stats.kills,
+    lives: g.lives,
+    gemDrops: g.gemDrops,
+    gold: g.gold,
+    finished: g.finished,
+    dpsSum: Math.round(types.reduce((n, type, k) => (g.towers[k * 4 + 6] ? n + g.towerStats(g.towers[k * 4 + 6]).dps : n), 0)),
+  };
+});
+check('6영웅 5강화·진화 5강화·소켓 2개 상태로 실전 8웨이브 진행', smoke.wave >= 8 && smoke.finished === false, JSON.stringify(smoke));
+check('실전 처치 누적 · 생명 유지', smoke.kills >= 20 && smoke.lives > 0, `${smoke.kills}킬 · 생명 ${smoke.lives}`);
+check('실전 웨이브에서도 보석 드랍(5웨이브 천장 포함)', smoke.gemDrops >= 1, `${smoke.gemDrops}개`);
+await shot('16-combat-smoke');
+}
+
 // ================= 10) 콘솔 에러 =================
 const errs = logs.filter((l) => l.startsWith('[pageerror]') || l.startsWith('[error]'));
 check('콘솔 에러 0', errs.length === 0, errs.slice(0, 5).join(' | '));

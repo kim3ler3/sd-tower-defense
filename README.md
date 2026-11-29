@@ -211,6 +211,7 @@ SDTD_URL=https://kim3ler3.github.io/sd-tower-defense/ node scripts/verify-v23.mj
 # v2.4 전체 검증 (보석 소켓 5종·드랍/천장·전투 수치 반영·5강화 5진화·티리얼 450G/-30%·헬카우 1웨이브 +1 금전·콘솔 0·레이아웃 0px)
 V24_PART=1 node scripts/verify-v24.mjs   # 보석·강화 흐름 (66항목)
 V24_PART=2 node scripts/verify-v24.mjs   # 헬카우 금전·결과창·레이아웃 (20항목)
+V24_PART=3 node scripts/verify-v24.mjs   # 6영웅 풀강화·소켓 실전 8웨이브 스모크 (3항목)
 SDTD_URL=https://kim3ler3.github.io/sd-tower-defense/ V24_PART=1 node scripts/verify-v24.mjs   # 라이브
 # v2.2 전체 검증(헬카우 젖소 몹·카우 킹·젖소 스프라이트 로드·10강/5돌파/영혼의 정수·전 피해 영구배율·v2.1 회귀·콘솔 에러)
 node scripts/verify-v22.mjs
