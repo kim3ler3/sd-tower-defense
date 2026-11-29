@@ -678,9 +678,12 @@ function paintVignette(ctx) {
 
 // ---------------- 슬롯 ----------------
 function drawSlots(ctx, game, t, th) {
+  const moving = game.movingFrom >= 0;
   game.slots.forEach((s, i) => {
     const tw = game.towers[i];
     const selected = game.selectedSlot === i || game.selectedTower === i;
+    const moveTarget = moving && !tw;
+    const moveSource = moving && i === game.movingFrom;
     const pulse = selected ? 1 + Math.sin(t * 6) * 0.06 : 1;
     ctx.save();
     ctx.translate(s.x, s.y);
@@ -731,8 +734,65 @@ function drawSlots(ctx, game, t, th) {
       ctx.arc(0, 0, 23 + Math.sin(t * 5) * 2, 0, TAU);
       ctx.stroke();
     }
+    // 이동 모드: 옮겨 갈 빈 슬롯을 푸른 빛으로 강조하고, 원래 자리는 표시만 한다.
+    if (moveTarget) {
+      const p2 = 0.55 + Math.sin(t * 5 + i) * 0.45;
+      const mg = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+      mg.addColorStop(0, `rgba(150,210,255,${0.3 * p2})`);
+      mg.addColorStop(1, 'rgba(120,180,255,0)');
+      ctx.fillStyle = mg;
+      circle(ctx, 0, 0, 26);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(175,225,255,${0.55 + p2 * 0.45})`;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 21 + p2 * 2, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (moveSource) {
+      ctx.strokeStyle = 'rgba(255,236,170,0.9)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22 + Math.sin(t * 6) * 2, 0, TAU);
+      ctx.stroke();
+    }
     ctx.restore();
   });
+}
+
+// ---------------- 인접 시너지 연결선 ----------------
+function drawSynergyLinks(ctx, game, t) {
+  if (!game.synergyLinks || !game.synergyLinks.length) return;
+  for (const l of game.synergyLinks) {
+    const a = game.slots[l.a];
+    const b = game.slots[l.b];
+    if (!a || !b) continue;
+    const ph = 0.55 + Math.sin(t * 3.2 + l.a + l.b) * 0.45;
+    ctx.save();
+    ctx.globalAlpha = 0.25 + ph * 0.35;
+    ctx.strokeStyle = l.color;
+    ctx.lineWidth = 3.2;
+    ctx.setLineDash([6, 8]);
+    ctx.lineDashOffset = -t * 22;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 0.35 + ph * 0.5;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    // 이어지는 지점에 작은 빛 알갱이
+    const k = (t * 0.5 + (l.a * 0.13 + l.b * 0.07)) % 1;
+    const px = a.x + (b.x - a.x) * k;
+    const py = a.y + (b.y - a.y) * k;
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = l.color;
+    circle(ctx, px, py, 1.9);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 // ---------------- 영웅 ----------------
@@ -969,6 +1029,75 @@ function drawHpBar(ctx, e) {
       ctx.fillText(e.bossName, 0, y - 12);
     }
   }
+  drawResistIcons(ctx, e, x + w + 4, y);
+}
+
+// 체력바 옆 작은 속성 아이콘 — 물리(방패) · 마법(마름모) · 빙결(눈송이) · 원거리(화살촉) · 둔화(물방울)
+function drawResistIcons(ctx, e, x, y) {
+  const d = ENEMIES[e.type];
+  if (!d) return;
+  const res = d.res || {};
+  const list = [];
+  if (d.armor > 0) list.push({ k: 'armor', c: '#cfd6e0' });
+  if (res.magic > 0) list.push({ k: 'magic', c: '#c0a0ff' });
+  if (res.freeze > 0) list.push({ k: 'freeze', c: '#9fd8ff' });
+  if (res.ranged > 0) list.push({ k: 'ranged', c: '#e6c88a' });
+  if (res.slow > 0) list.push({ k: 'slow', c: '#8fd8c4' });
+  if (!list.length) return;
+  const step = 7;
+  list.slice(0, 4).forEach((it, i) => {
+    const cx = x + i * step + 3;
+    const cy = y + 2.3;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(8,6,5,0.72)';
+    circle(ctx, 0, 0, 3.4);
+    ctx.fill();
+    ctx.strokeStyle = it.c;
+    ctx.fillStyle = it.c;
+    ctx.lineWidth = 1;
+    if (it.k === 'armor') {
+      ctx.beginPath();
+      ctx.moveTo(0, -2.4);
+      ctx.lineTo(2.1, -1.2);
+      ctx.lineTo(2.1, 1.1);
+      ctx.lineTo(0, 2.6);
+      ctx.lineTo(-2.1, 1.1);
+      ctx.lineTo(-2.1, -1.2);
+      ctx.closePath();
+      ctx.stroke();
+    } else if (it.k === 'magic') {
+      ctx.beginPath();
+      ctx.moveTo(0, -2.5);
+      ctx.lineTo(2.2, 0);
+      ctx.lineTo(0, 2.5);
+      ctx.lineTo(-2.2, 0);
+      ctx.closePath();
+      ctx.stroke();
+    } else if (it.k === 'freeze') {
+      for (let a = 0; a < 3; a += 1) {
+        ctx.save();
+        ctx.rotate((a / 3) * Math.PI);
+        ctx.beginPath();
+        ctx.moveTo(-2.4, 0);
+        ctx.lineTo(2.4, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (it.k === 'ranged') {
+      ctx.beginPath();
+      ctx.moveTo(2.3, -2.3);
+      ctx.lineTo(-1.6, 0);
+      ctx.lineTo(2.3, 2.3);
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0.3, 1.9, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
 }
 
 function drawEnemyImage(ctx, e, t, d) {
@@ -1343,66 +1472,8 @@ function drawEffects(ctx, game, t) {
     ctx.restore();
   }
 
-  // 블리자드 — 하늘에서 쏟아지는 얼음 기둥 장판
-  for (const b of game.blizzards) {
-    const life = Math.max(0, b.life / b.maxLife);
-    const age = b.maxLife - b.life;
-    // 바닥 서리
-    const fg = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, b.r);
-    fg.addColorStop(0, `rgba(180,230,255,${0.3 * (0.5 + life * 0.5)})`);
-    fg.addColorStop(0.7, `rgba(120,190,240,${0.2 * life})`);
-    fg.addColorStop(1, 'rgba(90,150,220,0)');
-    ctx.fillStyle = fg;
-    circle(ctx, b.x, b.y, b.r);
-    ctx.fill();
-    ctx.strokeStyle = `rgba(210,240,255,${0.65 * life})`;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([7, 6]);
-    ctx.beginPath();
-    ctx.ellipse(b.x, b.y, b.r * 0.92, b.r * 0.68, 0, 0, TAU);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // 얼음 기둥: 시간에 맞춰 떨어지는 조각
-    const n = Math.min(14, b.count);
-    for (let i = 0; i < n; i += 1) {
-      const a = (i / n) * TAU + b.seed * 1.3;
-      const rr2 = b.r * (0.32 + ((i * 7) % 10) / 16);
-      const px = b.x + Math.cos(a) * rr2;
-      const py = b.y + Math.sin(a) * rr2 * 0.72;
-      const phase = (age * 3.4 + i * 0.37) % 1;
-      const fall = 1 - phase;
-      const top = py - 92 * fall - 18;
-      ctx.globalAlpha = 0.25 + phase * 0.7;
-      const ig = ctx.createLinearGradient(px, top, px, py);
-      ig.addColorStop(0, 'rgba(235,250,255,0.15)');
-      ig.addColorStop(0.65, 'rgba(200,240,255,0.9)');
-      ig.addColorStop(1, 'rgba(255,255,255,0.95)');
-      ctx.strokeStyle = ig;
-      ctx.lineWidth = 2.6 + (i % 3);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(px + 3, top);
-      ctx.lineTo(px, py);
-      ctx.stroke();
-      ctx.globalAlpha = 0.3 + phase * 0.55;
-      ctx.fillStyle = 'rgba(240,252,255,0.9)';
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(px - 3.4, py - 9);
-      ctx.lineTo(px + 3.4, py - 9);
-      ctx.closePath();
-      ctx.fill();
-      // 착지 충격
-      if (phase > 0.86) {
-        ctx.strokeStyle = 'rgba(220,245,255,0.8)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.ellipse(px, py, 10 * (phase - 0.86) * 7, 4 * (phase - 0.86) * 7, 0, 0, TAU);
-        ctx.stroke();
-      }
-    }
-    ctx.globalAlpha = 1;
-  }
+  // 블리자드 — 서리 마법진 + 얼음 안개 + 고드름 다발 + 지면 파편/충격파
+  drawBlizzards(ctx, game, t);
 
   // 파티클
   for (const p of game.particles) {
@@ -1495,6 +1566,184 @@ function drawEffects(ctx, game, t) {
     ctx.fillText(tx.text, tx.x, tx.y);
   }
   ctx.globalAlpha = 1;
+}
+
+function drawBlizzards(ctx, game, t) {
+  for (const b of game.blizzards) {
+    const life = Math.max(0, Math.min(1, b.life / b.maxLife));
+    const age = b.maxLife - b.life;
+    const fade = Math.min(1, age / 0.12) * (0.4 + life * 0.6);
+    const R = b.r;
+
+    ctx.save();
+
+    // 1) 바닥 서리 — 차가운 푸른 원형 판
+    const fg = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, R * 1.12);
+    fg.addColorStop(0, `rgba(215,245,255,${0.34 * fade})`);
+    fg.addColorStop(0.45, `rgba(150,215,255,${0.26 * fade})`);
+    fg.addColorStop(0.82, `rgba(95,165,235,${0.18 * fade})`);
+    fg.addColorStop(1, 'rgba(60,120,200,0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y, R * 1.12, R * 0.8, 0, 0, TAU);
+    ctx.fill();
+
+    // 2) 서리 마법진 — 회전하는 육망성 + 룬 링 + 눈꽃 문양
+    const spin = age * 0.55 + b.seed * 0.4;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.scale(1, 0.74);
+    ctx.rotate(spin);
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = 'rgba(190,242,255,0.95)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.98, 0, TAU);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(120,200,255,0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.82, 0, TAU);
+    ctx.stroke();
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * TAU;
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(235,252,255,0.95)' : 'rgba(150,225,255,0.65)';
+      ctx.lineWidth = i % 3 === 0 ? 1.8 : 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * R * 0.86, Math.sin(a) * R * 0.86);
+      ctx.lineTo(Math.cos(a) * R * 0.96, Math.sin(a) * R * 0.96);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(220,250,255,0.8)';
+    ctx.lineWidth = 1.6;
+    for (let k = 0; k < 2; k += 1) {
+      ctx.beginPath();
+      for (let i = 0; i <= 3; i += 1) {
+        const a = (i / 3) * TAU + (k * Math.PI) / 3 - Math.PI / 2;
+        const px = Math.cos(a) * R * 0.74;
+        const py = Math.sin(a) * R * 0.74;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(240,253,255,0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.34, 0, TAU);
+    ctx.stroke();
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * TAU - spin * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * R * 0.32, Math.sin(a) * R * 0.32);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3) 얼음 안개(서리 glow)
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i / 4) * TAU + age * 0.6 + b.seed;
+      const fx = b.x + Math.cos(a) * R * 0.45;
+      const fy = b.y + Math.sin(a) * R * 0.3 - 4;
+      const fr = R * (0.55 + 0.12 * Math.sin(age * 2 + i));
+      const fog = ctx.createRadialGradient(fx, fy, 2, fx, fy, fr);
+      fog.addColorStop(0, `rgba(205,240,255,${0.26 * fade})`);
+      fog.addColorStop(0.6, `rgba(150,210,250,${0.14 * fade})`);
+      fog.addColorStop(1, 'rgba(110,170,240,0)');
+      ctx.fillStyle = fog;
+      circle(ctx, fx, fy, fr);
+      ctx.fill();
+    }
+
+    // 4) 하늘에서 떨어지는 뾰족한 얼음 창/고드름 다발 (각도·길이 제각각)
+    const n = Math.min(16, Math.max(6, b.count + 2));
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * TAU + b.seed * 1.7;
+      const rr2 = R * (0.18 + ((i * 7) % 10) / 13);
+      const px = b.x + Math.cos(a) * rr2;
+      const py = b.y + Math.sin(a) * rr2 * 0.74;
+      const phase = (age * (1.6 + (i % 5) * 0.12) + i * 0.29) % 1;
+      const tilt = -0.34 + ((i * 11) % 7) * 0.11;
+      const len = 46 + ((i * 13) % 5) * 9;
+      const tipY = py - len * (1 - phase) - 26;
+      const tailY = tipY - len * 0.8;
+      // 궤적 잔상
+      ctx.globalAlpha = fade * (0.08 + phase * 0.2);
+      ctx.strokeStyle = 'rgba(190,235,255,0.9)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(px + Math.sin(tilt) * -40, tailY - 66 * (1 - phase));
+      ctx.lineTo(px, tipY);
+      ctx.stroke();
+      // 창 몸통(뾰족한 고드름) — 밝은 심지 + 푸른 테두리의 다이아몬드 형태
+      ctx.globalAlpha = fade * (0.55 + phase * 0.45);
+      const ig = ctx.createLinearGradient(px, tailY, px, tipY);
+      ig.addColorStop(0, 'rgba(150,215,255,0.35)');
+      ig.addColorStop(0.45, 'rgba(205,242,255,0.95)');
+      ig.addColorStop(1, 'rgba(255,255,255,1)');
+      ctx.fillStyle = ig;
+      ctx.beginPath();
+      ctx.moveTo(px, tipY);
+      ctx.lineTo(px - 4.4, tipY - len * 0.3);
+      ctx.lineTo(px - 2.2, tailY);
+      ctx.lineTo(px + 2.2, tailY);
+      ctx.lineTo(px + 4.4, tipY - len * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(120,195,255,0.85)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(px, tipY - 2);
+      ctx.lineTo(px, tailY + 3);
+      ctx.stroke();
+      // 착지 — 하얀 얼음 파편 + 서리 충격파 링
+      if (phase > 0.8) {
+        const k = (phase - 0.8) / 0.2;
+        ctx.globalAlpha = fade * (1 - k) * 0.95;
+        ctx.strokeStyle = 'rgba(225,248,255,0.95)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 6 + 20 * k, 3 + 8 * k, 0, 0, TAU);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 1.4;
+        for (let s2 = 0; s2 < 5; s2 += 1) {
+          const sa = (s2 / 5) * TAU + i;
+          ctx.beginPath();
+          ctx.moveTo(px + Math.cos(sa) * (4 + 12 * k), py + Math.sin(sa) * (3 + 8 * k));
+          ctx.lineTo(px + Math.cos(sa) * (8 + 22 * k), py + Math.sin(sa) * (6 + 14 * k));
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(240,253,255,0.9)';
+        for (let s2 = 0; s2 < 3; s2 += 1) {
+          const sa = (s2 / 3) * TAU + i * 2;
+          const r = 6 + 14 * k;
+          ctx.beginPath();
+          ctx.moveTo(px + Math.cos(sa) * r, py + Math.sin(sa) * r * 0.6 - 4 - 8 * k);
+          ctx.lineTo(px + Math.cos(sa) * r - 1.6, py + Math.sin(sa) * r * 0.6 + 2);
+          ctx.lineTo(px + Math.cos(sa) * r + 1.6, py + Math.sin(sa) * r * 0.6 + 2);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+    // 5) 마법진에서 올라오는 서리 가루
+    ctx.globalAlpha = fade * 0.7;
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * TAU + b.seed;
+      const rr2 = R * (0.2 + ((i * 5) % 9) / 12);
+      const rise = (age * 0.6 + i * 0.19) % 1;
+      ctx.fillStyle = 'rgba(225,248,255,0.85)';
+      circle(ctx, b.x + Math.cos(a) * rr2, b.y + Math.sin(a) * rr2 * 0.7 - rise * 26, 1.4);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
 }
 
 function drawAim(ctx, game, t) {
@@ -1647,6 +1896,7 @@ export function drawGame(ctx, game, bg, t, scale) {
   }
 
   drawSlots(ctx, game, t, th);
+  drawSynergyLinks(ctx, game, t);
 
   // 선택된 영웅 사거리
   if (game.selectedTower >= 0 && game.towers[game.selectedTower]) {

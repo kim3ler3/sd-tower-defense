@@ -1,4 +1,4 @@
-import { FIELD, HEROES, ENEMIES, SKILLS, BOSS_TYPES, waveHpMul, waveSpeedMul } from './data.js';
+import { FIELD, HEROES, ENEMIES, SKILLS, BOSS_TYPES, waveHpMul, waveSpeedMul, SYNERGIES, SYNERGY_RANGE, WORLD_SCALE, HELLCOW_CLEAR_GOLD, HELLCOW_BOSS_EVERY, SLOT_TOUCH_RADIUS } from './data.js';
 import { sfx } from './audio.js';
 
 let uid = 1;
@@ -35,8 +35,35 @@ export function lanePoint(lane, dist) {
   return { x: last.b.x, y: last.b.y, angle: last.angle };
 }
 
-// 화살·파편·구슬·투창의 비행 속도
-const PROJ_SPEED = { arrow: 540, javelin: 620, orb: 130, shard: 220 };
+// 화살·파편·구슬·투창의 비행 속도 (v2.1: 맵 1.5배 확장에 맞춰 함께 키웠다)
+const PROJ_SPEED = { arrow: 540 * WORLD_SCALE, javelin: 620 * WORLD_SCALE, orb: 130 * WORLD_SCALE, shard: 220 * WORLD_SCALE };
+// 영웅 재배치 비용
+const MOVE_COST = 50;
+// 웨이브 클리어 이자: 보유 100G당 +5G (최대 +25G)
+export const INTEREST_UNIT = 100;
+export const INTEREST_RATE = 5;
+export const INTEREST_CAP = 25;
+export const interestOf = (gold) => Math.min(INTEREST_CAP, Math.floor(Math.max(0, gold) / INTEREST_UNIT) * INTEREST_RATE);
+
+// 시너지 배율을 한 번에 적용한다(기본 공격력·스킬 피해 수치를 모두 같은 비율로).
+const DMG_KEYS = ['dmg', 'shardDmg', 'furDmg', 'hammerDmg', 'blizzDmg', 'spearDmg'];
+function scaleDamage(st, mul) {
+  const out = { ...st };
+  for (const k of DMG_KEYS) if (typeof out[k] === 'number') out[k] *= mul;
+  return out;
+}
+
+// 저항 계산: 물리(방어력+원거리) · 마법 · 빙결 세 갈래 + 둔화/빙결 지속 감소
+const RESIST_CAP = 0.85;
+function resistOf(def, kind, ranged = false) {
+  const res = def.res || {};
+  let r = 0;
+  if (kind === 'physical') r += def.armor || 0;
+  else if (kind === 'magic') r += res.magic || 0;
+  else if (kind === 'freeze') r += res.freeze || 0;
+  if (ranged) r += res.ranged || 0;
+  return Math.min(RESIST_CAP, r);
+}
 
 export class Game {
   constructor(stage, opts = {}) {
@@ -46,7 +73,10 @@ export class Game {
     this.dmgMul = opts.dmgMul || (() => 1);
     this.lanes = stage.lanes.map(buildLane);
     this.slots = stage.slots.map((s) => ({ x: s.x, y: s.y }));
-    this.waves = stage.waves;
+    this.waves = (stage.waves || []).slice();
+    this.endless = !!stage.endless;
+    this.waveHpMulOf = stage.waveHpMul || waveHpMul;
+    this.waveSpeedMulOf = stage.waveSpeedMul || waveSpeedMul;
     this.time = 0;
     this.speed = 1;
     this.paused = false;
@@ -58,9 +88,17 @@ export class Game {
     this.maxLives = stage.lives;
 
     this.waveIndex = 0;
+    this.bestWave = 0;
+    this.hellGold = 0;
     this.phase = 'prep';
     this.nextTimer = 20;
     this.spawnsDone = true;
+
+    // 인접 시너지(오라) · 영웅 이동 상태
+    this.synergies = new Map();
+    this.synergyLinks = [];
+    this.movingFrom = -1;
+    this.onHellGold = opts.onHellGold || null;
 
     this.pendingSpawns = [];
     this.spawnCounter = 0;
@@ -94,10 +132,19 @@ export class Game {
     this.redFlash = 0;
     this.frostFlash = 0;
     this.uidBase = (uid += 1000);
+
+    this.recomputeSynergies();
   }
 
   get waveTotal() {
-    return this.waves.length;
+    return this.endless ? Number.POSITIVE_INFINITY : this.waves.length;
+  }
+
+  // 무한 웨이브: 아직 만들어지지 않은 웨이브를 그때그때 생성한다.
+  ensureWave(i) {
+    if (!this.endless) return i < this.waves.length;
+    while (this.waves.length <= i) this.waves.push(this.stage.waveGen(this.waves.length + 1));
+    return true;
   }
 
   get towerList() {
@@ -105,6 +152,7 @@ export class Game {
   }
 
   previewWave(i = this.waveIndex) {
+    if (this.endless) this.ensureWave(i);
     if (i >= this.waves.length) return [];
     const counts = new Map();
     for (const g of this.waves[i]) counts.set(g.t, (counts.get(g.t) || 0) + g.n);
@@ -112,14 +160,15 @@ export class Game {
   }
 
   rushBonus() {
-    if (this.finished || this.waveIndex >= this.waves.length) return 0;
+    if (this.finished || this.waveIndex >= this.waveTotal) return 0;
     let bonus = Math.ceil(Math.max(0, this.nextTimer) * 4);
     if (this.enemies.length === 0) bonus = Math.min(bonus, this.waveIndex === 0 ? 0 : 16);
     return bonus;
   }
 
   callWave(auto = false) {
-    if (this.finished || this.waveIndex >= this.waves.length) return null;
+    if (this.finished || this.waveIndex >= this.waveTotal) return null;
+    this.ensureWave(this.waveIndex);
     let bonus = 0;
     if (!auto) {
       bonus = this.rushBonus();
@@ -152,6 +201,7 @@ export class Game {
           lane,
           wave: i + 1,
           elite: !!g.elite,
+          boss: !!g.boss,
           name: g.name || '',
           hpMul: g.hpMul || 1,
           rMul: g.rMul || 1,
@@ -190,7 +240,7 @@ export class Game {
       this.skills[key].left = Math.max(0, this.skills[key].left - dt);
     }
 
-    if (!this.finished && this.spawnsDone && this.waveIndex < this.waves.length) {
+    if (!this.finished && this.spawnsDone && this.waveIndex < this.waveTotal) {
       this.nextTimer = Math.max(0, this.nextTimer - dt);
       if (this.nextTimer <= 0) this.callWave(true);
     }
@@ -201,7 +251,7 @@ export class Game {
     }
     if (!this.spawnsDone && this.pendingSpawns.length === 0) {
       this.spawnsDone = true;
-      if (this.waveIndex < this.waves.length) this.nextTimer = 14;
+      if (this.waveIndex < this.waveTotal) this.nextTimer = 14;
     }
 
     this.updateEnemies(dt);
@@ -219,18 +269,36 @@ export class Game {
     }
 
     if (!this.finished && this.pendingSpawns.length === 0 && this.enemies.length === 0) {
-      if (this.waveIndex >= this.waves.length) {
+      if (!this.endless && this.waveIndex >= this.waves.length) {
         this.finish('victory');
       } else if (this.phase === 'fight') {
-        const bonus = 30 + this.waveIndex * 5;
-        this.gold += bonus;
-        this.stats.earned += bonus;
-        this.toast(`웨이브 클리어 +${bonus}G`, '#7ad18a');
-        this.phase = 'prep';
-        this.nextTimer = Math.min(this.nextTimer, 4);
+        this.clearWave();
       }
     }
 
+  }
+
+  // 웨이브 클리어 정산 — 클리어 골드 + 보유 골드 이자(+5G/100G, 최대 +25G) + 헬카우 구간 돌파 금전
+  clearWave() {
+    const n = this.waveIndex;
+    this.bestWave = Math.max(this.bestWave, n);
+    const bonus = Math.min(200, 30 + n * 5);
+    this.gold += bonus;
+    this.stats.earned += bonus;
+    const interest = interestOf(this.gold);
+    if (interest > 0) {
+      this.gold += interest;
+      this.stats.earned += interest;
+    }
+    this.toast(`웨이브 ${n} 클리어 +${bonus}G${interest > 0 ? ` · 이자 +${interest}G` : ''}`, '#7ad18a');
+    if (this.endless && n > 0 && n % HELLCOW_BOSS_EVERY === 0) {
+      this.hellGold += HELLCOW_CLEAR_GOLD;
+      this.toast(`${n}웨이브 구간 돌파! 외부 금전 +${HELLCOW_CLEAR_GOLD} (누적 ${this.hellGold})`, '#e0b45c');
+      this.pushText(FIELD.w / 2, FIELD.h * 0.3, `외부 금전 +${HELLCOW_CLEAR_GOLD}`, '#e0b45c', 22);
+      if (this.onHellGold) this.onHellGold(this.hellGold, n);
+    }
+    this.phase = 'prep';
+    this.nextTimer = Math.min(this.nextTimer, this.endless ? 3 : 4);
   }
 
   updateVisuals(dt) {
@@ -250,7 +318,7 @@ export class Game {
   spawnEnemy(type, laneIdx, waveNo = Math.max(1, this.waveIndex), opts = {}) {
     const d = ENEMIES[type];
     const eliteMul = opts.hpMul || 1;
-    const hp = Math.round(d.hp * this.stage.hpMul * waveHpMul(waveNo) * eliteMul);
+    const hp = Math.round(d.hp * this.stage.hpMul * this.waveHpMulOf(waveNo) * eliteMul);
     const lane = this.lanes[laneIdx] || this.lanes[0];
     const p = lanePoint(lane, 0);
     const e = {
@@ -267,7 +335,7 @@ export class Game {
       shield: 0,
       maxShield: 0,
       r: Math.round(d.r * (opts.rMul || 1)),
-      speedMul: waveSpeedMul(waveNo),
+      speedMul: this.waveSpeedMulOf(waveNo),
       slowUntil: 0,
       slowFactor: 0,
       freezeUntil: 0,
@@ -278,10 +346,12 @@ export class Game {
       hitT: 0,
       wave: waveNo,
       elite: !!opts.elite,
+      boss: !!opts.boss,
       bossName: opts.name || '',
-      essential: this.mode === 'hellcow' && this.waves.length - 1 === waveNo - 1 && !!opts.elite,
+      essential: !!opts.boss,
     };
     this.enemies.push(e);
+    this.bestWave = Math.max(this.bestWave, waveNo);
     return e;
   }
 
@@ -338,23 +408,14 @@ export class Game {
       }
 
       if (e.dist >= e.lane.length) {
-        // 헬카우 모드: 보스는 도망가도 다시 몰려온다(실패·생명력 감소 없음).
-        if (e.essential) {
-          e.dist = 0;
-          e.hp = e.maxHp;
-          e.slowUntil = 0;
-          e.freezeUntil = 0;
-          this.toast(`${this.stage.bossName || d.name}이(가) 다시 몰려옵니다!`, '#e2685f');
-          this.burst(e.x, e.y, d.color, 14, 150);
-          continue;
-        }
         e.dead = true;
         this.lives -= d.lives;
         this.stats.leaked += 1;
         this.redFlash = 1;
         sfx('leak');
-        this.shake = Math.max(this.shake, 4);
+        this.shake = Math.max(this.shake, e.boss ? 7 : 4);
         this.pushText(FIELD.w - 40, FIELD.h - 40, `-${d.lives}`, '#ff6b81', 18);
+        if (e.boss) this.toast(`${e.bossName || d.name}이(가) 성문을 뚫었습니다! 생명 -${d.lives}`, '#e2685f');
         this.burst(e.x, e.y, '#ff9aa8', 8, 90);
       }
     }
@@ -373,6 +434,10 @@ export class Game {
     }
     const mul = typeof this.dmgMul === 'function' ? this.dmgMul(tw.type) : 1;
     if (mul !== 1) st = { ...st, dmg: st.dmg * mul };
+    // 인접 시너지: 마법·물리 피해 배율 + 공격속도
+    const syn = this.synergyOf(tw.slot);
+    if (syn.dmg !== 1) st = scaleDamage(st, syn.dmg);
+    if (syn.haste > 0) st = { ...st, interval: st.interval / (1 + syn.haste) };
     const shots = st.shots || 1;
     const lines = st.lines || 1;
     const attack = (evolved && def.evolve.attack) || def.attack;
@@ -391,14 +456,22 @@ export class Game {
         dps = (st.shardDmg * (st.shards || 1) * 2 * 3 + st.dmg * 2 + (st.blizzDmg || 0) * (st.blizzCount || 8)) / st.interval;
         break;
       case 'tyrael':
-        dps = (st.dmg * (st.shots || 2) + st.shardDmg * (st.shards || 2) * 3 + st.dmg * 2) / st.interval;
+        // v2.1: 멀티샷 + 프로즌 오브 + 블레시드 해머(해머딘)
+        dps =
+          (st.dmg * (st.shots || 2) +
+            st.shardDmg * (st.shards || 2) * 3 +
+            st.dmg * 2 +
+            (st.hammerDmg || 0) * (st.hammers || 1)) /
+          st.interval;
         break;
       case 'tyraelEvo':
+        // v2.1: 5스킬(프로즌 오브 + 블리자드 + 멀티샷 + 라이트닝 퓨리 + 블레시드 해머)
         dps =
           (st.dmg * (st.shots || 3) +
             st.shardDmg * (st.shards || 3) * 3 +
             (st.furDmg || 0) * (1 + (st.chains || 0) * 0.5) +
-            (st.blizzDmg || 0) * (st.blizzCount || 9)) /
+            (st.blizzDmg || 0) * (st.blizzCount || 9) +
+            (st.hammerDmg || 0) * (st.hammers || 1)) /
           st.interval;
         break;
       case 'bonespear':
@@ -432,6 +505,53 @@ export class Game {
       blizzard: st.blizzDmg ? { dmg: st.blizzDmg, radius: st.blizzRadius || 60, count: st.blizzCount || 8 } : null,
       fury: st.furDmg || 0,
     };
+  }
+
+  // ---------- 인접 시너지 오라 (v2.1) ----------
+  // 112px 안에 두 영웅이 나란히 서면 보너스가 걸린다. 배치가 바뀔 때마다 다시 계산한다.
+  synergyOf(slot) {
+    const s = this.synergies.get(slot);
+    return s ? { dmg: s.dmg, haste: Math.min(0.3, s.haste), rules: s.rules } : { dmg: 1, haste: 0, rules: [] };
+  }
+
+  recomputeSynergies() {
+    this.synergies = new Map();
+    this.synergyLinks = [];
+    const get = (slot) => {
+      let s = this.synergies.get(slot);
+      if (!s) {
+        s = { dmg: 1, haste: 0, rules: [] };
+        this.synergies.set(slot, s);
+      }
+      return s;
+    };
+    const link = (a, b, rule) => this.synergyLinks.push({ a, b, rule: rule.id, name: rule.name, color: rule.color });
+    const near = (a, b) => Math.hypot(this.slots[a].x - this.slots[b].x, this.slots[a].y - this.slots[b].y) <= SYNERGY_RANGE;
+    const placed = this.towers.map((tw, i) => (tw ? i : -1)).filter((i) => i >= 0);
+    for (const rule of SYNERGIES) {
+      for (const a of placed) {
+        const ta = this.towers[a];
+        if (ta.type !== rule.from) continue;
+        for (const b of placed) {
+          if (b === a || !near(a, b)) continue;
+          const tb = this.towers[b];
+          if (rule.to === null) {
+            // 팔라딘 오라: 인접한 모든 영웅의 공격속도 상승
+            const sb = get(b);
+            sb.haste += rule.value;
+            if (!sb.rules.includes(rule.id)) sb.rules.push(rule.id);
+            link(a, b, rule);
+          } else if (rule.to === 'any' || tb.type === rule.to) {
+            for (const s of [get(a), get(b)]) {
+              s.dmg *= 1 + rule.value;
+              if (!s.rules.includes(rule.id)) s.rules.push(rule.id);
+            }
+            link(a, b, rule);
+          }
+        }
+      }
+    }
+    return this.synergies;
   }
 
   findTarget(tw, range, exclude = null) {
@@ -609,12 +729,14 @@ export class Game {
     return hits;
   }
 
-  // ---------- 스페셜: 티리얼 (기본: 프로즌 오브 + 멀티샷 / 진화: 4스킬 동시) ----------
+  // ---------- 스페셜: 티리얼 (기본: 프로즌 오브 + 멀티샷 + 블레시드 해머 / 진화: 5스킬 동시) ----------
   fireTyrael(tw, st, target) {
     const def = HEROES.tyrael;
     const evolved = !!tw.evolved;
     this.fireMultishot(tw, st, target);
     this.fireFrozenOrb(tw, st, target, false);
+    // 해머딘(블레시드 해머) — 기본부터 작은 망치가 나가고, 진화하면 개수가·위력이 커진다.
+    this.fireTyraelHammers(tw, st);
     if (!evolved) return;
     this.castBlizzard(target.x, target.y, st);
     const a = Math.atan2(target.y - (tw.y - 12), target.x - tw.x);
@@ -644,6 +766,34 @@ export class Game {
     this.bolts.push({ points: jagged(tw.x - 18, tw.y - 30, tw.x + 18, tw.y - 4, this.time * 2 + 3), life: 0.22, maxLife: 0.22, color: '255,236,170' });
   }
 
+  // 티리얼 전용 축복받은 망치: 천사 후광이 따라붙는 황금 망치
+  fireTyraelHammers(tw, st) {
+    const def = HEROES.tyrael;
+    const n = st.hammers || 1;
+    const dur = st.hammerDur || 0.95;
+    for (let i = 0; i < n; i += 1) {
+      this.hammers.push({
+        ox: tw.x,
+        oy: tw.y - 4,
+        angle: tw.angle + (i / n) * TAU,
+        radius: 12,
+        maxR: st.hammerRange || st.range,
+        dmg: st.hammerDmg || Math.max(6, st.dmg),
+        dur,
+        life: dur,
+        hitIds: new Set(),
+        spin: 0,
+        color: '#ffe6a0',
+        dark: def.accent,
+        phase: i * 1.1,
+        angel: true,
+        tyrael: true,
+      });
+    }
+    this.burst(tw.x, tw.y - 16, '#ffe9a8', 6, 70);
+    sfx('fire:star');
+  }
+
   // ---------- 소서리스: 프로즌 오브 (전진하며 사방 파편) ----------
   fireFrozenOrb(tw, st, target, withBlizzard = false) {
     const def = HEROES[tw.type];
@@ -659,6 +809,7 @@ export class Game {
       speed: st.orbSpeed || PROJ_SPEED.orb,
       dmg: st.dmg,
       magic: true,
+      dmgKind: 'freeze',
       slow: st.slow || 0,
       slowDur: st.slowDur || 0,
       maxDist: st.range,
@@ -707,9 +858,8 @@ export class Game {
         for (const e of [...this.enemies]) {
           if (e.dead) continue;
           if (Math.hypot(e.x - b.x, e.y - b.y) > b.r + e.r * 0.6) continue;
-          this.damageEnemy(e, b.dmg, true);
-          e.slowFactor = Math.max(e.slowFactor, b.slow);
-          e.slowUntil = Math.max(e.slowUntil, this.time + 1.2);
+          this.damageEnemy(e, b.dmg, 'freeze');
+          this.applySlow(e, b.slow, 1.2);
         }
         for (let i = 0; i < 4; i += 1) {
           const a = (i / 4) * TAU + this.time * 1.7;
@@ -747,6 +897,7 @@ export class Game {
           speed: PROJ_SPEED.shard,
           dmg: p.shardDmg,
           magic: true,
+          dmgKind: 'freeze',
           slow: p.slow,
           slowDur: p.slowDur,
           maxDist: 44,
@@ -966,11 +1117,9 @@ export class Game {
   }
 
   applyProjectileHit(p, e) {
-    this.damageEnemy(e, p.dmg, p.magic);
-    if (p.slow > 0) {
-      e.slowFactor = Math.max(e.slowFactor, p.slow);
-      e.slowUntil = Math.max(e.slowUntil, this.time + p.slowDur);
-    }
+    const kind = p.dmgKind || (p.magic ? 'magic' : 'physical');
+    this.damageEnemy(e, p.dmg, kind, { ranged: p.kind === 'arrow' || p.kind === 'shard' });
+    if (p.slow > 0) this.applySlow(e, p.slow, p.slowDur);
     if (p.zap) {
       // 번개 창: 맞은 적 옆으로 파지직 튀는 번개
       let near = null;
@@ -993,6 +1142,16 @@ export class Game {
     }
     this.burst(e.x, e.y, p.color, 4, 80);
     sfx(`hit:${p.sfx}`);
+  }
+
+  // 둔화·빙결 저항을 반영해 적용한다.
+  applySlow(e, slow, dur) {
+    const def = ENEMIES[e.type];
+    const res = def.res || {};
+    const s = slow * (1 - Math.min(0.9, res.slow || 0));
+    if (s <= 0.01) return;
+    e.slowFactor = Math.max(e.slowFactor, s);
+    e.slowUntil = Math.max(e.slowUntil, this.time + dur * (1 - Math.min(0.9, res.freeze || 0) * 0.5));
   }
 
   impact(p, tgt) {
@@ -1052,11 +1211,13 @@ export class Game {
     this.shake = Math.max(this.shake, 3.5);
   }
 
-  damageEnemy(e, amount, magic) {
+  damageEnemy(e, amount, kindOrMagic, opts = {}) {
     if (e.dead) return;
     const def = ENEMIES[e.type];
-    const armor = magic ? 0 : def.armor || 0;
-    let dmg = Math.max(1, amount * (1 - armor));
+    // 하위 호환: true = 마법, false/생략 = 물리. 문자열이면 그 속성 그대로('physical' | 'magic' | 'freeze')
+    const kind = kindOrMagic === true ? 'magic' : kindOrMagic === false || kindOrMagic == null ? 'physical' : kindOrMagic;
+    const resist = resistOf(def, kind, !!opts.ranged);
+    let dmg = Math.max(1, amount * (1 - resist));
     if (e.shield > 0) {
       const absorbed = Math.min(e.shield, dmg);
       e.shield -= absorbed;
@@ -1066,7 +1227,8 @@ export class Game {
     e.hitT = 0.1;
     if (dmg > 0) {
       const jitter = (this.texts.length % 3) - 1;
-      this.pushText(e.x + jitter * 8, e.y - e.r - 8 - (this.texts.length % 2) * 4, String(Math.round(dmg)), magic ? '#bfe8ff' : '#fff2d6', 14);
+      const color = kind === 'freeze' ? '#bfe8ff' : kind === 'magic' ? '#e6d2ff' : '#fff2d6';
+      this.pushText(e.x + jitter * 8, e.y - e.r - 8 - (this.texts.length % 2) * 4, String(Math.round(dmg)), color, 14);
     }
     if (e.hp <= 0) this.killEnemy(e);
   }
@@ -1215,6 +1377,7 @@ export class Game {
       born: this.time,
     };
     this.towers[slotIdx] = tw;
+    this.recomputeSynergies();
     this.rings.push({ x: tw.x, y: tw.y, r: 3, maxR: 34, life: 0.4, maxLife: 0.4, color: def.accent, width: 4 });
     this.burst(tw.x, tw.y, def.color, 12, 90);
     this.selectedSlot = -1;
@@ -1340,10 +1503,62 @@ export class Game {
     const refund = this.sellRefund(slotIdx);
     this.gold += refund;
     this.towers[slotIdx] = null;
+    this.recomputeSynergies();
     this.burst(tw.x, tw.y, '#ffe0a0', 10, 80);
     this.toast(`영웅 판매 +${refund}G`, '#c8a45c');
     sfx('sell');
     if (this.selectedTower === slotIdx) this.selectedTower = -1;
+    return true;
+  }
+
+  // ---------- 영웅 재배치 (이동 50G) ----------
+  canMove(slotIdx) {
+    return !!this.towers[slotIdx] && !this.finished;
+  }
+
+  beginMove(slotIdx) {
+    const tw = this.towers[slotIdx];
+    if (!tw) return false;
+    if (this.gold < MOVE_COST) {
+      this.toast(`이동하려면 ${MOVE_COST}G가 필요해요!`, '#e2685f');
+      return false;
+    }
+    this.movingFrom = slotIdx;
+    this.selectedTower = slotIdx;
+    this.selectedSlot = -1;
+    this.toast(`${MOVE_COST}G로 이동 — 옮길 빈 슬롯을 탭!`, '#8fb0d8');
+    sfx('click');
+    return true;
+  }
+
+  cancelMove() {
+    this.movingFrom = -1;
+  }
+
+  moveTower(from, to) {
+    if (from < 0 || to < 0 || from === to) return false;
+    const tw = this.towers[from];
+    if (!tw || this.towers[to]) return false;
+    if (this.gold < MOVE_COST) {
+      this.toast(`이동하려면 ${MOVE_COST}G가 필요해요!`, '#e2685f');
+      return false;
+    }
+    this.gold -= MOVE_COST;
+    this.stats.spent += MOVE_COST;
+    tw.invested += MOVE_COST;
+    this.towers[from] = null;
+    this.towers[to] = tw;
+    tw.slot = to;
+    tw.x = this.slots[to].x;
+    tw.y = this.slots[to].y;
+    this.movingFrom = -1;
+    this.selectedTower = to;
+    this.selectedSlot = -1;
+    this.recomputeSynergies();
+    this.burst(tw.x, tw.y, '#a8d8ff', 14, 110);
+    this.rings.push({ x: tw.x, y: tw.y, r: 3, maxR: 40, life: 0.45, maxLife: 0.45, color: '#8fb0d8', width: 4 });
+    this.toast(`${HEROES[tw.type].name} 이동 완료 (-${MOVE_COST}G)`, '#8fb0d8');
+    sfx('build');
     return true;
   }
 
@@ -1381,8 +1596,10 @@ export class Game {
     if (this.skills.freeze.left > 0) return false;
     this.skills.freeze.left = SKILLS.freeze.cd;
     for (const e of this.enemies) {
-      e.freezeUntil = Math.max(e.freezeUntil, this.time + SKILLS.freeze.duration);
-      e.slowUntil = Math.max(e.slowUntil, this.time + SKILLS.freeze.duration);
+      const res = ENEMIES[e.type].res || {};
+      const dur = SKILLS.freeze.duration * (1 - Math.min(0.75, res.freeze || 0));
+      e.freezeUntil = Math.max(e.freezeUntil, this.time + dur);
+      this.applySlow(e, 0.85, dur);
     }
     this.frostFlash = 1;
     this.rings.push({ x: FIELD.w / 2, y: FIELD.h / 2, r: 10, maxR: 520, life: 0.8, maxLife: 0.8, color: '#a9dcff', width: 8 });
@@ -1397,7 +1614,7 @@ export class Game {
     this.finished = true;
     this.result = result;
     this.phase = 'done';
-    const endless = !Number.isFinite(this.maxLives);
+    const endless = !!this.endless;
     const stars = result === 'victory' ? (endless ? 3 : this.lives >= this.maxLives * 0.75 ? 3 : this.lives >= this.maxLives * 0.4 ? 2 : 1) : 0;
     this.stars = stars;
     sfx(result === 'victory' ? 'victory' : 'defeat');
@@ -1409,6 +1626,10 @@ export class Game {
       earned: this.stats.earned,
       gold: this.gold,
       reward: this.stage.reward || 0,
+      endless,
+      mode: this.mode,
+      hellGold: this.hellGold,
+      bestWave: Math.max(this.bestWave, this.waveIndex),
     });
   }
 }

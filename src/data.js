@@ -1,9 +1,17 @@
-// 디아블로 II 타워 디펜스 v2.0 — 모든 수치·스테이지 데이터. 난수 없음(운빨 0%) — 모든 값은 고정이다.
+import { MAPS, SLOT_COUNT as MAP_SLOT_COUNT } from './maps.js';
+
+// v2.1: 배치 슬롯 수(맵마다 45개)
+export const SLOT_COUNT = MAP_SLOT_COUNT;
+
+// 디아블로 II 타워 디펜스 v2.1 — 모든 수치·스테이지 데이터. 난수 없음(운빨 0%) — 모든 값은 고정이다.
 // v2.0: 티리얼(스페셜 영웅) · 30웨이브 · 이지/노말/하드 · 악마 12종 · 슬롯 15개 · 헬카우 모드
 
-export const FIELD = { w: 390, h: 600 };
+// v2.1: 맵을 1.5배 확장했다. 화면상 크기·속도·사거리·타이밍이 그대로 보이도록
+// 모든 게임 수치(사거리·적 반지름·이동속도·투사체 속도)를 같은 비율로 키운다.
+export const WORLD_SCALE = 1.5;
+export const FIELD = { w: 585, h: 900 };
 
-const BASE_URL = (import.meta.env && import.meta.env.BASE_URL) || '/';
+const BASE_URL = (import.meta.env && import.meta.env.BASE_URL) || '/'; // Node 검증 스크립트에서도 읽을 수 있게 안전하게 둔다.
 const A = (f) => `${BASE_URL}assets/${f}`;
 
 // ---------------- 영웅 6종 (기본 5클래스 + 스페셜 대천사) ----------------
@@ -183,7 +191,7 @@ export const HEROES = {
     id: 'tyrael',
     name: '티리얼',
     role: '스페셜 · 대천사',
-    desc: '정의의 대천사. 프로즌 오브와 멀티샷을 동시에 쏘고, 진화하면 블리자드·라이트닝 퓨리까지 4개 스킬이 한꺼번에 터져요.',
+    desc: '정의의 대천사. 프로즌 오브와 멀티샷에 해머딘의 축복받은 망치까지 쏘고, 진화하면 블리자드·라이트닝 퓨리까지 5개 스킬이 한꺼번에 터져요.',
     image: A('hero-tyrael.png'),
     emoji: '🪽',
     cost: 300,
@@ -194,22 +202,24 @@ export const HEROES = {
     attack: 'tyrael',
     skill: '프로즌 오브 + 멀티샷',
     special: true,
+    // v2.1: 전체 DPS를 기존의 50%로 내리고, 그 안에서 해머딘(블레시드 해머) 몫을 떼어 5번째 스킬로 넣었다.
+    // dps = (dmg*shots + shardDmg*shards*3 + dmg*2 + hammerDmg*hammers) / interval → 옛 값의 정확히 0.5
     levels: [
-      { dmg: 9.5, range: 168, interval: 1.5, shots: 2, spread: 0.2, shards: 2, shardDmg: 10.8, slow: 0.3, slowDur: 1.5, orbSpeed: 132 },
-      { dmg: 14.5, range: 178, interval: 1.36, shots: 2, spread: 0.22, shards: 2, shardDmg: 14.4, slow: 0.33, slowDur: 1.6, orbSpeed: 138 },
-      { dmg: 21, range: 188, interval: 1.24, shots: 3, spread: 0.24, shards: 3, shardDmg: 20.4, slow: 0.36, slowDur: 1.7, orbSpeed: 144 },
+      { dmg: 3.9, range: 168, interval: 1.5, shots: 2, spread: 0.2, shards: 2, shardDmg: 4.4, slow: 0.3, slowDur: 1.5, orbSpeed: 132, hammerDmg: 9.25, hammers: 1, hammerRange: 92, hammerDur: 0.9 },
+      { dmg: 5.95, range: 178, interval: 1.36, shots: 2, spread: 0.22, shards: 2, shardDmg: 5.9, slow: 0.33, slowDur: 1.6, orbSpeed: 138, hammerDmg: 13, hammers: 1, hammerRange: 98, hammerDur: 0.92 },
+      { dmg: 8.6, range: 188, interval: 1.24, shots: 3, spread: 0.24, shards: 3, shardDmg: 8.35, slow: 0.36, slowDur: 1.7, orbSpeed: 144, hammerDmg: 26, hammers: 1, hammerRange: 104, hammerDur: 0.95 },
     ],
     evolve: {
       cost: 420,
       upCost: [320, 460],
       attack: 'tyraelEvo',
-      skill: '4스킬 동시 발동',
-      effect: '프로즌 오브 + 블리자드 + 멀티샷 + 라이트닝 퓨리',
-      desc: '진화하면 프로즌 오브·블리자드·멀티샷·라이트닝 퓨리 4개 스킬이 같은 순간 동시에 발동해요.',
+      skill: '5스킬 동시 발동',
+      effect: '프로즌 오브 + 블리자드 + 멀티샷 + 라이트닝 퓨리 + 블레시드 해머',
+      desc: '진화하면 프로즌 오브·블리자드·멀티샷·라이트닝 퓨리·블레시드 해머 5개 스킬이 같은 순간 동시에 발동해요.',
       tiers: [
-        { dmg: 21, range: 196, interval: 1.18, shots: 3, spread: 0.24, shards: 3, shardDmg: 22, slow: 0.38, slowDur: 1.8, orbSpeed: 148, furDmg: 62, chains: 4, chainRange: 84, chainFalloff: 0.74, spears: 5, spearDmg: 28, spearRange: 98, spearPierce: 3, blizzDmg: 30, blizzRadius: 62, blizzInterval: 0.3, blizzDur: 1.4, blizzCount: 9, blizzSlow: 0.42 },
-        { dmg: 30, range: 206, interval: 1.1, shots: 3, spread: 0.26, shards: 4, shardDmg: 30, slow: 0.42, slowDur: 1.9, orbSpeed: 152, furDmg: 96, chains: 5, chainRange: 92, chainFalloff: 0.78, spears: 6, spearPierce: 3, spearDmg: 40, spearRange: 108, blizzDmg: 44, blizzRadius: 68, blizzInterval: 0.28, blizzDur: 1.5, blizzCount: 11, blizzSlow: 0.45 },
-        { dmg: 43, range: 216, interval: 1.02, shots: 4, spread: 0.28, shards: 5, shardDmg: 43, slow: 0.46, slowDur: 2.0, orbSpeed: 156, furDmg: 140, chains: 6, chainRange: 100, chainFalloff: 0.82, spears: 8, spearPierce: 4, spearDmg: 56, spearRange: 118, blizzDmg: 62, blizzRadius: 74, blizzInterval: 0.26, blizzDur: 1.6, blizzCount: 13, blizzSlow: 0.48 },
+        { dmg: 8.6, range: 196, interval: 1.18, shots: 3, spread: 0.24, shards: 3, shardDmg: 9, slow: 0.38, slowDur: 1.8, orbSpeed: 148, hammerDmg: 32.3, hammers: 2, hammerRange: 112, hammerDur: 1.0, furDmg: 25.4, chains: 4, chainRange: 84, chainFalloff: 0.74, spears: 5, spearDmg: 11.5, spearRange: 98, spearPierce: 3, blizzDmg: 12.3, blizzRadius: 62, blizzInterval: 0.3, blizzDur: 1.4, blizzCount: 9, blizzSlow: 0.42 },
+        { dmg: 12.3, range: 206, interval: 1.1, shots: 3, spread: 0.26, shards: 4, shardDmg: 12.3, slow: 0.42, slowDur: 1.9, orbSpeed: 152, hammerDmg: 55.6, hammers: 2, hammerRange: 118, hammerDur: 1.02, furDmg: 39.4, chains: 5, chainRange: 92, chainFalloff: 0.78, spears: 6, spearPierce: 3, spearDmg: 16.4, spearRange: 108, blizzDmg: 18, blizzRadius: 68, blizzInterval: 0.28, blizzDur: 1.5, blizzCount: 11, blizzSlow: 0.45 },
+        { dmg: 17.6, range: 216, interval: 1.02, shots: 4, spread: 0.28, shards: 5, shardDmg: 17.6, slow: 0.46, slowDur: 2.0, orbSpeed: 156, hammerDmg: 92, hammers: 3, hammerRange: 124, hammerDur: 1.05, furDmg: 57.4, chains: 6, chainRange: 100, chainFalloff: 0.82, spears: 8, spearPierce: 4, spearDmg: 23, spearRange: 118, blizzDmg: 25.4, blizzRadius: 74, blizzInterval: 0.26, blizzDur: 1.6, blizzCount: 13, blizzSlow: 0.48 },
       ],
     },
   },
@@ -244,10 +254,11 @@ export const ENEMIES = {
     gold: 12,
     r: 15,
     armor: 0,
+    res: { ranged: 0.3 },
     lives: 1,
     color: '#b08a54',
     dark: '#6f5027',
-    note: '균형 잡힌 야수 전사',
+    note: '균형 잡힌 야수 전사 · 원거리 저항 30%',
   },
   skeleton: {
     name: '스켈레톤',
@@ -270,10 +281,11 @@ export const ENEMIES = {
     gold: 26,
     r: 20,
     armor: 0.2,
+    res: { freeze: 0.6, slow: 0.6 },
     lives: 2,
     color: '#a1704c',
     dark: '#5f3a24',
-    note: '카우방의 묵직한 거인, 물리 저항 20%',
+    note: '카우방의 묵직한 거인 · 물리 저항 20% · 빙결·둔화 저항 60%',
   },
   zombie: {
     name: '좀비',
@@ -283,10 +295,11 @@ export const ENEMIES = {
     gold: 15,
     r: 14,
     armor: 0.15,
+    res: { slow: 0.4 },
     lives: 1,
     color: '#7f9a6a',
     dark: '#415332',
-    note: '느리지만 끈질긴 언데드 무리, 물리 저항 15%',
+    note: '끈질긴 언데드 무리 · 물리 저항 15% · 둔화 저항 40%',
   },
   scarab: {
     name: '스카랩',
@@ -296,10 +309,11 @@ export const ENEMIES = {
     gold: 12,
     r: 11,
     armor: 0.2,
+    res: { magic: 0.25 },
     lives: 1,
     color: '#b9a04c',
     dark: '#6d5a20',
-    note: '사막 갑충, 빠르게 떼로 몰려온다',
+    note: '사막 갑충 · 마법 저항 25% — 빠르게 떼로 몰려온다',
   },
   flayer: {
     name: '플레어',
@@ -309,10 +323,11 @@ export const ENEMIES = {
     gold: 13,
     r: 12,
     armor: 0.1,
+    res: { slow: 0.35 },
     lives: 1,
     color: '#cf8f4a',
     dark: '#7d4b1a',
-    note: '작고 날랜 침입자, 가장 빠른 악마',
+    note: '가장 빠른 악마 · 둔화 저항 35%',
   },
   venomlord: {
     name: '베놈 로드',
@@ -322,10 +337,11 @@ export const ENEMIES = {
     gold: 24,
     r: 18,
     armor: 0.35,
+    res: { freeze: 0.5, slow: 0.5 },
     lives: 1,
     color: '#8fc46a',
     dark: '#3f6b26',
-    note: '독기를 두른 중갑 악마, 물리 저항 35%',
+    note: '독기를 두른 중갑 악마 · 물리 저항 35% · 빙결 저항 50%',
   },
   deathlord: {
     name: '데스 로드',
@@ -335,10 +351,11 @@ export const ENEMIES = {
     gold: 30,
     r: 20,
     armor: 0.45,
+    res: { magic: 0.45, ranged: 0.3 },
     lives: 2,
     color: '#9aa8c4',
     dark: '#3f4a63',
-    note: '죽음의 군주, 물리 저항 45% · 하트 2개',
+    note: '죽음의 군주 · 물리 저항 45% · 마법 저항 45% · 하트 2개',
   },
   andariel: {
     name: '안다리엘',
@@ -348,6 +365,7 @@ export const ENEMIES = {
     gold: 160,
     r: 26,
     armor: 0.3,
+    res: { magic: 0.2 },
     lives: 4,
     color: '#b06cc4',
     dark: '#5d2a6e',
@@ -363,6 +381,7 @@ export const ENEMIES = {
     gold: 500,
     r: 33,
     armor: 0.45,
+    res: { freeze: 0.5 },
     lives: 9,
     color: '#7fb6d8',
     dark: '#2a4a63',
@@ -552,35 +571,7 @@ export const ACTS = [
     lives: 20,
     difficulty: '★☆☆',
     reward: 10,
-    lanes: [
-      [
-        { x: -24, y: 92 },
-        { x: 92, y: 92 },
-        { x: 92, y: 232 },
-        { x: 300, y: 232 },
-        { x: 300, y: 378 },
-        { x: 92, y: 378 },
-        { x: 92, y: 512 },
-        { x: 414, y: 512 },
-      ],
-    ],
-    slots: [
-      { x: 162, y: 128 },
-      { x: 30, y: 150 },
-      { x: 309, y: 159 },
-      { x: 195, y: 178 },
-      { x: 355, y: 184 },
-      { x: 30, y: 225 },
-      { x: 77, y: 304 },
-      { x: 195, y: 316 },
-      { x: 360, y: 316 },
-      { x: 30, y: 417 },
-      { x: 328, y: 442 },
-      { x: 195, y: 451 },
-      { x: 47, y: 562 },
-      { x: 195, y: 574 },
-      { x: 313, y: 574 },
-    ],
+    ...MAPS[1],
   },
   {
     id: 2,
@@ -592,53 +583,11 @@ export const ACTS = [
     tagline: '모래바람이 삼킨 두 갈래 고대 길, 하나로 모인다',
     hpMul: 1.5,
     goldMul: 1.15,
-    startGold: 450,
+    startGold: 300,
     lives: 20,
     difficulty: '★★☆',
     reward: 20,
-    lanes: [
-      [
-        { x: -24, y: 120 },
-        { x: 90, y: 120 },
-        { x: 90, y: 240 },
-        { x: 150, y: 300 },
-        { x: 150, y: 390 },
-        { x: 290, y: 390 },
-        { x: 290, y: 470 },
-        { x: 200, y: 470 },
-        { x: 200, y: 545 },
-        { x: 414, y: 545 },
-      ],
-      [
-        { x: -24, y: 470 },
-        { x: 90, y: 470 },
-        { x: 90, y: 360 },
-        { x: 150, y: 300 },
-        { x: 150, y: 390 },
-        { x: 290, y: 390 },
-        { x: 290, y: 470 },
-        { x: 200, y: 470 },
-        { x: 200, y: 545 },
-        { x: 414, y: 545 },
-      ],
-    ],
-    slots: [
-      { x: 138, y: 74 },
-      { x: 259, y: 122 },
-      { x: 159, y: 128 },
-      { x: 30, y: 225 },
-      { x: 180, y: 238 },
-      { x: 259, y: 265 },
-      { x: 47, y: 295 },
-      { x: 310, y: 322 },
-      { x: 219, y: 328 },
-      { x: 357, y: 412 },
-      { x: 30, y: 414 },
-      { x: 162, y: 439 },
-      { x: 357, y: 478 },
-      { x: 138, y: 529 },
-      { x: 77, y: 532 },
-    ],
+    ...MAPS[2],
   },
   {
     id: 3,
@@ -650,41 +599,11 @@ export const ACTS = [
     tagline: '독안개가 깔린 밀림, 구불구불한 유적 회랑',
     hpMul: 1.95,
     goldMul: 1.3,
-    startGold: 650,
+    startGold: 300,
     lives: 20,
     difficulty: '★★☆',
     reward: 30,
-    lanes: [
-      [
-        { x: -24, y: 70 },
-        { x: 330, y: 70 },
-        { x: 330, y: 180 },
-        { x: 60, y: 180 },
-        { x: 60, y: 290 },
-        { x: 330, y: 290 },
-        { x: 330, y: 400 },
-        { x: 60, y: 400 },
-        { x: 60, y: 512 },
-        { x: 414, y: 512 },
-      ],
-    ],
-    slots: [
-      { x: 77, y: 119 },
-      { x: 283, y: 125 },
-      { x: 195, y: 131 },
-      { x: 107, y: 229 },
-      { x: 313, y: 235 },
-      { x: 195, y: 241 },
-      { x: 77, y: 337 },
-      { x: 283, y: 343 },
-      { x: 195, y: 349 },
-      { x: 107, y: 448 },
-      { x: 313, y: 454 },
-      { x: 195, y: 460 },
-      { x: 77, y: 568 },
-      { x: 195, y: 574 },
-      { x: 313, y: 574 },
-    ],
+    ...MAPS[3],
   },
   {
     id: 4,
@@ -696,41 +615,11 @@ export const ACTS = [
     tagline: '끓는 용암과 검은 대리석, 지옥의 성역',
     hpMul: 2.3,
     goldMul: 1.45,
-    startGold: 850,
+    startGold: 300,
     lives: 20,
     difficulty: '★★★',
     reward: 40,
-    lanes: [
-      [
-        { x: -24, y: 80 },
-        { x: 340, y: 80 },
-        { x: 340, y: 190 },
-        { x: 60, y: 190 },
-        { x: 60, y: 300 },
-        { x: 340, y: 300 },
-        { x: 340, y: 410 },
-        { x: 60, y: 410 },
-        { x: 60, y: 510 },
-        { x: 414, y: 510 },
-      ],
-    ],
-    slots: [
-      { x: 77, y: 128 },
-      { x: 292, y: 134 },
-      { x: 195, y: 140 },
-      { x: 107, y: 238 },
-      { x: 313, y: 244 },
-      { x: 195, y: 250 },
-      { x: 77, y: 349 },
-      { x: 292, y: 355 },
-      { x: 195, y: 361 },
-      { x: 111, y: 460 },
-      { x: 195, y: 460 },
-      { x: 313, y: 460 },
-      { x: 77, y: 568 },
-      { x: 195, y: 574 },
-      { x: 313, y: 574 },
-    ],
+    ...MAPS[4],
   },
   {
     id: 5,
@@ -742,51 +631,11 @@ export const ACTS = [
     tagline: '눈보라 몰아치는 성채, 세계석으로 향하는 마지막 길',
     hpMul: 2.6,
     goldMul: 1.6,
-    startGold: 1100,
+    startGold: 300,
     lives: 20,
     difficulty: '★★★',
     reward: 50,
-    lanes: [
-      [
-        { x: -24, y: 96 },
-        { x: 120, y: 96 },
-        { x: 120, y: 240 },
-        { x: 40, y: 240 },
-        { x: 40, y: 370 },
-        { x: 180, y: 370 },
-        { x: 180, y: 470 },
-        { x: 300, y: 470 },
-        { x: 300, y: 540 },
-        { x: 414, y: 540 },
-      ],
-      [
-        { x: -24, y: 470 },
-        { x: 70, y: 470 },
-        { x: 70, y: 330 },
-        { x: 180, y: 330 },
-        { x: 180, y: 470 },
-        { x: 300, y: 470 },
-        { x: 300, y: 540 },
-        { x: 414, y: 540 },
-      ],
-    ],
-    slots: [
-      { x: 259, y: 122 },
-      { x: 183, y: 127 },
-      { x: 44, y: 158 },
-      { x: 196, y: 173 },
-      { x: 189, y: 220 },
-      { x: 204, y: 268 },
-      { x: 252, y: 274 },
-      { x: 153, y: 283 },
-      { x: 245, y: 319 },
-      { x: 302, y: 397 },
-      { x: 253, y: 403 },
-      { x: 123, y: 430 },
-      { x: 353, y: 472 },
-      { x: 202, y: 538 },
-      { x: 90, y: 541 },
-    ],
+    ...MAPS[5],
   },
 ];
 
@@ -851,37 +700,56 @@ export function withDifficulty(stage, diffId) {
 }
 
 // ---------------- 신규 모드: 헬카우 모드 (Hell Cow Mode) ----------------
-// 10웨이브마다 보스. 시간·생명력 무제한, 보스 처치 시 해당 단계 클리어.
-// 단계가 오를 때마다 앞 단계보다 정확히 1.3배 강력한 몹이 등장한다.
+// v2.1: 생명 30 · 웨이브 무제한(Endless). 1, 2, 3… 끝없이 이어지고,
+// 10웨이브마다(10·20·30·40…) 지옥소 대왕이 등장하며 그 10단위 구간을 넘길 때마다
+// 외부 금전 +1이 즉시 누적 지급된다. 생명이 0이 되면 패배(최고 도달 웨이브 기록).
+// 단계 시작 배율은 1.0 → 1.3 → 1.69 → 2.197 → 2.8561, 10웨이브마다 ×1.3씩 더 강해진다.
 export const HELLCOW_RATIO = 1.3;
 export const HELLCOW_STEPS = [1, 1.3, 1.69, 2.197, 2.8561];
 export const HELLCOW_CLEAR_GOLD = 1;
+export const HELLCOW_START_GOLD = 300;
+export const HELLCOW_LIVES = 30;
+export const HELLCOW_BOSS_EVERY = 10;
 
-function hellCowWaves(level) {
-  // 지옥소(cow) 무리 위주 + 단계가 오를수록 다른 악마가 섞인다.
-  const pools = {
-    1: ['cow', 'fallen', 'goatman'],
-    2: ['cow', 'goatman', 'scarab', 'zombie'],
-    3: ['cow', 'flayer', 'skeleton', 'venomlord'],
-    4: ['cow', 'deathlord', 'venomlord', 'flayer'],
-    5: ['cow', 'deathlord', 'venomlord', 'skeleton', 'flayer'],
-  };
-  const pool = pools[level] || pools[5];
-  const waves = [];
-  for (let i = 0; i < 9; i += 1) {
-    const heavy = pool[Math.min(pool.length - 1, 2 + (i % 2))];
-    const groups = [{ t: 'cow', n: 2 + level + Math.floor(i / 3), gap: Math.max(1.4, 2.2 - i * 0.08) }];
-    if (i >= 1) groups.push({ t: pool[1], n: 4 + level + (i % 2) * 2, gap: 0.85, at: 2 });
-    if (i >= 4) groups.push({ t: heavy, n: 1 + level, gap: 1.4, at: 5 });
-    waves.push(groups);
+const HELLCOW_POOLS = {
+  1: ['cow', 'fallen', 'goatman'],
+  2: ['cow', 'goatman', 'scarab', 'zombie'],
+  3: ['cow', 'flayer', 'skeleton', 'venomlord'],
+  4: ['cow', 'deathlord', 'venomlord', 'flayer'],
+  5: ['cow', 'deathlord', 'venomlord', 'skeleton', 'flayer'],
+};
+
+/** 무한 웨이브 n(1부터)의 10단위 배율 — 10웨이브를 넘길 때마다 ×1.3 */
+export const hellCowWaveMul = (n) => Math.pow(HELLCOW_RATIO, Math.floor((n - 1) / HELLCOW_BOSS_EVERY));
+
+/** 헬카우 n번째 웨이브(무한) 구성. 보스 웨이브는 n % 10 === 0. */
+export function hellCowWave(level, n) {
+  const pool = HELLCOW_POOLS[level] || HELLCOW_POOLS[5];
+  const block = Math.floor((n - 1) / HELLCOW_BOSS_EVERY); // 0, 1, 2…
+  const step = n % HELLCOW_BOSS_EVERY; // 1~9, 0(보스)
+  const heavy = pool[Math.min(pool.length - 1, 2 + (n % 2))];
+  const groups = [
+    { t: 'cow', n: 2 + level + Math.floor(n / 4) + block, gap: Math.max(1.1, 1.9 - n * 0.015) },
+  ];
+  if (n >= 2) groups.push({ t: pool[1], n: 4 + level + (n % 3) * 2 + block * 2, gap: 0.85, at: 2 });
+  if (n >= 4) groups.push({ t: heavy, n: 1 + level + Math.floor(block / 2), gap: 1.4, at: 5 });
+  if (step === 0) {
+    // 10 · 20 · 30 · 40… 지옥소 대왕 + 호위 무리
+    groups.unshift({
+      t: 'cow',
+      n: 1,
+      gap: 0,
+      at: 1,
+      elite: true,
+      boss: true,
+      name: '지옥소 대왕',
+      hpMul: 2.2 + level * 0.25 + block * 0.9,
+      rMul: 1.3,
+    });
+    groups.push({ t: pool[1], n: 6 + level * 2 + block * 3, gap: 0.6, at: 5 });
+    groups.push({ t: pool[pool.length - 1], n: 2 + level + block, gap: 1.5, at: 8 });
   }
-  waves.push([
-    { t: 'cow', n: 1, gap: 0, at: 1, elite: true, name: '지옥소 대왕', hpMul: 2.2 + level * 0.25, rMul: 1.3 },
-    { t: 'cow', n: 3 + level, gap: 1.7, at: 3 },
-    { t: pool[1], n: 6 + level * 2, gap: 0.6, at: 5 },
-    { t: pool[pool.length - 1], n: 2 + level, gap: 1.5, at: 8 },
-  ]);
-  return waves;
+  return groups;
 }
 
 export const HELLCOW = [
@@ -932,9 +800,9 @@ export const HELLCOW = [
   },
 ];
 
-export const HELLCOW_START_GOLD = 600;
+export const HELLCOW_START_GOLD_OLD = 600;
 
-/** 헬카우 단계 → 전투 스테이지(무제한 생명력 · 10웨이브) */
+/** 헬카우 단계 → 전투 스테이지(생명 30 · 웨이브 무제한) */
 export function hellCowStage(level) {
   const info = HELLCOW[Math.max(0, Math.min(HELLCOW.length - 1, level - 1))];
   const base = ACTS[info.level - 1];
@@ -944,20 +812,26 @@ export function hellCowStage(level) {
     act: `HELL ${info.level}`,
     name: `헬카우 ${info.level}단계`,
     pathName: info.name,
-    tagline: `카우 군단의 습격 — ${info.bossName} 처치 시 클리어`,
+    tagline: `생명 30 · 웨이브 무제한 — 10웨이브마다 ${info.bossName}, 구간 돌파마다 +1 금전`,
     mode: 'hellcow',
     hellLevel: info.level,
     hellRatio: info.ratio,
     bossType: info.boss,
     bossName: info.bossName,
     startGold: HELLCOW_START_GOLD,
-    lives: Number.POSITIVE_INFINITY,
+    lives: HELLCOW_LIVES,
     reward: 0,
     hpMul: info.hpMul,
     goldMul: info.goldMul,
     difficulty: 'hell',
-    difficultyName: '무제한',
-    waves: hellCowWaves(info.level),
+    difficultyName: '생명 30 · 무제한',
+    // 무한 웨이브: 엔진이 다음 웨이브를 그때그때 만들어 쓴다.
+    endless: true,
+    waveGen: (n) => hellCowWave(info.level, n),
+    // 10웨이브 구간마다 ×1.3, 같은 구간 안에서도 웨이브마다 조금씩(최대 ×2.2) 강해진다.
+    waveHpMul: (n) => hellCowWaveMul(n) * Math.min(2.2, 1 + 0.02 * (n - 1)),
+    waveSpeedMul: (n) => Math.min(1.35, 1 + 0.008 * (n - 1)),
+    waves: [hellCowWave(info.level, 1)],
   };
 }
 
@@ -992,3 +866,94 @@ export const LEGACY_TOWER_MAP = {
   sniper: 'necromancer',
   lurker: 'barbarian',
 };
+
+// ---------------- v2.1: 인접 시너지 오라 ----------------
+// 112px(옛 75px × 1.5) 안에 두 영웅이 나란히 서면 보너스가 켜진다.
+export const SYNERGY_RANGE = 112;
+export const SYNERGIES = [
+  {
+    id: 'holy-aura',
+    name: '신성한 오라',
+    from: 'paladin',
+    to: null,
+    kind: 'haste',
+    value: 0.15,
+    desc: '팔라딘과 인접한 모든 영웅 공격속도 +15%',
+    color: '#ffe9a8',
+  },
+  {
+    id: 'arcane-resonance',
+    name: '비전 공명',
+    from: 'sorceress',
+    to: 'necromancer',
+    kind: 'magic',
+    value: 0.15,
+    desc: '소서리스 + 네크로맨서 인접 시 서로 마법 피해 +15%',
+    color: '#a9e2ff',
+  },
+  {
+    id: 'savage-strike',
+    name: '야만의 일격',
+    from: 'amazon',
+    to: 'barbarian',
+    kind: 'physical',
+    value: 0.12,
+    desc: '아마존 + 바바리안 인접 시 서로 물리 피해 +12%',
+    color: '#ffcf8a',
+  },
+  {
+    id: 'angelic-guide',
+    name: '대천사의 인도',
+    from: 'tyrael',
+    to: 'any',
+    kind: 'magic',
+    value: 0.1,
+    desc: '티리얼과 인접한 영웅(과 티리얼) 스킬 피해 +10%',
+    color: '#ffe6a0',
+  },
+];
+
+// ---------------- v2.1: 저항 표시 ----------------
+export const RESIST_INFO = {
+  armor: { key: 'armor', label: '물리 저항', short: '물리', icon: 'shield', color: '#cfd6e0' },
+  magic: { key: 'magic', label: '마법 저항', short: '마법', icon: 'spark', color: '#c0a0ff' },
+  ranged: { key: 'ranged', label: '원거리 저항', short: '원거리', icon: 'arrow', color: '#e6c88a' },
+  freeze: { key: 'freeze', label: '빙결 저항', short: '빙결', icon: 'snow', color: '#9fd8ff' },
+  slow: { key: 'slow', label: '둔화 저항', short: '둔화', icon: 'drop', color: '#8fd8c4' },
+};
+
+/** 악마 하나의 저항 목록 [{ key, label, short, icon, color, value }] */
+export function resistList(def) {
+  if (!def) return [];
+  const out = [];
+  if (def.armor > 0) out.push({ ...RESIST_INFO.armor, value: def.armor });
+  for (const k of ['magic', 'ranged', 'freeze', 'slow']) {
+    const v = def.res && def.res[k];
+    if (v > 0) out.push({ ...RESIST_INFO[k], value: v });
+  }
+  return out;
+}
+
+// ---------------- v2.1: 맵 1.5배 확장에 맞춘 수치 스케일 ----------------
+// 화면상 크기·사거리·이동 속도·투사체 속도를 옛 390×600 시절과 똑같이 보이게 만든다.
+const WS = WORLD_SCALE;
+const sc = (v) => Math.round(v * WS * 100) / 100;
+const scaleKeys = (obj, keys) => {
+  for (const k of keys) if (typeof obj[k] === 'number') obj[k] = sc(obj[k]);
+};
+
+const HERO_SPACE_KEYS = ['range', 'orbSpeed', 'chainRange', 'spearRange', 'blizzRadius', 'hammerRange'];
+for (const def of Object.values(HEROES)) {
+  for (const lv of def.levels || []) scaleKeys(lv, HERO_SPACE_KEYS);
+  if (def.evolve) for (const t of def.evolve.tiers || []) scaleKeys(t, HERO_SPACE_KEYS);
+}
+for (const d of Object.values(ENEMIES)) {
+  d.r = sc(d.r);
+  d.speed = sc(d.speed);
+  if (d.aura) d.aura.radius = sc(d.aura.radius);
+}
+SKILLS.meteor.radius = sc(SKILLS.meteor.radius);
+SKILLS.freeze.radius = sc(520);
+
+// 배치 슬롯이 45개로 늘어난 만큼 슬롯 판정 반경(월드 좌표)을 정한다.
+export const SLOT_TOUCH_RADIUS = 26;
