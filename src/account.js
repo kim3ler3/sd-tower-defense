@@ -6,7 +6,8 @@ import { HERO_ORDER, LEGACY_TOWER_MAP } from './data.js';
 const ACCOUNTS_KEY = 'sdtd_v05_accounts';
 const SESSION_KEY = 'sdtd_v05_session';
 
-export const UPGRADE_COST = 30;
+// v2.3: 영구강화 1회 비용 30 → 50 금전(10강까지 총 500 금전). 돌파는 1,000금전 + 영혼의 정수 1개 그대로.
+export const UPGRADE_COST = 50;
 export const UPGRADE_STEP = 0.1;
 // v2.2: 영구 강화는 기존처럼 최대 10강(+100%), 10강 달성 뒤에는 돌파(1회 1,000금전 + 영혼의 정수 1개 · +20%)로
 // 최대 5돌파(+100%)까지 → 총 +200%(3.0배). 돌파 재료는 ACT I~V 하드 난이도 첫 클리어마다 1개(최대 5개).

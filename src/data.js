@@ -3,7 +3,8 @@ import { MAPS, SLOT_COUNT as MAP_SLOT_COUNT } from './maps.js';
 // v2.1: 배치 슬롯 수(맵마다 45개)
 export const SLOT_COUNT = MAP_SLOT_COUNT;
 
-// 디아블로 II 타워 디펜스 v2.2 — 모든 수치·스테이지 데이터. 난수 없음(운빨 0%) — 모든 값은 고정이다.
+// 디아블로 II 타워 디펜스 v2.3 — 모든 수치·스테이지 데이터. 난수 없음(운빨 0%) — 모든 값은 고정이다.
+// v2.3: 인게임 획득 골드 50% 감소(몬스터 처치 보상 전부 절반) · ACT I~V 20웨이브(10 정예 → 20 최종 보스) · 영구강화 1회 50 금전
 // v2.2: 헬카우 모드는 젖소 몹만(지옥 젖소·광란 젖소·새끼 젖소·광폭 젖소) + 10웨이브마다 카우 킹 보스
 // v2.1: 맵 1.5배(585×900) · 티리얼 5스킬 · 헬카우 생명 30·무제한 웨이브 · 슬롯 45개
 // v2.0: 티리얼(스페셜 영웅) · 30웨이브 · 이지/노말/하드 · 악마 12종 · 슬롯 15개 · 헬카우 모드
@@ -178,13 +179,15 @@ export const HEROES = {
     evolve: {
       cost: 300,
       upCost: [320, 440],
-      skill: '본 스피어 2줄',
-      effect: '뼈 창 1줄 → 2줄 관통',
-      desc: '두 줄기 뼈 창이 나란히 날아가 두 갈래 길의 악마를 동시에 꿰뚫어요.',
+      skill: '본 스피어 3줄 부채꼴',
+      effect: '뼈 창 1줄 → 3줄 부채꼴 관통',
+      desc: '진화하면 뼈 창이 부채꼴로 세 갈래 뻗어 나가, 길목을 넓게 덮으며 지나가는 악마를 죄다 꿰뚫어요.',
+      // v2.3: 평행 2줄 → 3줄 부채꼴(±0.18rad). 1줄 피해는 예전 단발의 약 74%(68/92)로
+      // 낮춰 3줄 합계는 약 +11%만 강해지게 맞췄다(과도한 폭증 방지).
       tiers: [
-        { dmg: 92, range: 202, interval: 1.3, width: 26, lines: 2, spread: 20 },
-        { dmg: 140, range: 214, interval: 1.2, width: 28, lines: 2, spread: 24 },
-        { dmg: 206, range: 228, interval: 1.1, width: 32, lines: 2, spread: 28 },
+        { dmg: 68, range: 202, interval: 1.3, width: 26, lines: 3, fan: 0.18 },
+        { dmg: 104, range: 214, interval: 1.2, width: 28, lines: 3, fan: 0.18 },
+        { dmg: 152, range: 228, interval: 1.1, width: 32, lines: 3, fan: 0.18 },
       ],
     },
   },
@@ -244,7 +247,7 @@ export const ENEMIES = {
     icon: A('mob-fallen.png'),
     hp: 104,
     speed: 66,
-    gold: 7,
+    gold: 4,
     r: 12,
     armor: 0,
     lives: 1,
@@ -257,7 +260,7 @@ export const ENEMIES = {
     icon: A('mob-goatman.png'),
     hp: 244,
     speed: 46,
-    gold: 12,
+    gold: 6,
     r: 15,
     armor: 0,
     res: { ranged: 0.3 },
@@ -271,7 +274,7 @@ export const ENEMIES = {
     icon: A('mob-skeleton.png'),
     hp: 362,
     speed: 36,
-    gold: 14,
+    gold: 7,
     r: 14,
     armor: 0.55,
     lives: 1,
@@ -285,7 +288,7 @@ export const ENEMIES = {
     icon: A('mob-cow.png'),
     hp: 870,
     speed: 25,
-    gold: 26,
+    gold: 13,
     r: 20,
     armor: 0.2,
     res: { freeze: 0.6, slow: 0.6 },
@@ -301,7 +304,7 @@ export const ENEMIES = {
     icon: A('mob-cow.png'),
     hp: 420,
     speed: 80,
-    gold: 13,
+    gold: 7,
     r: 16,
     armor: 0,
     res: { slow: 0.25 },
@@ -316,7 +319,7 @@ export const ENEMIES = {
     icon: A('mob-cow.png'),
     hp: 290,
     speed: 54,
-    gold: 10,
+    gold: 5,
     r: 12,
     armor: 0,
     lives: 1,
@@ -330,7 +333,7 @@ export const ENEMIES = {
     icon: A('mob-cow-champion.png'),
     hp: 2100,
     speed: 32,
-    gold: 55,
+    gold: 28,
     r: 23,
     armor: 0.3,
     res: { magic: 0.25, slow: 0.4 },
@@ -344,7 +347,7 @@ export const ENEMIES = {
     icon: A('mob-zombie.png'),
     hp: 300,
     speed: 30,
-    gold: 15,
+    gold: 8,
     r: 14,
     armor: 0.15,
     res: { slow: 0.4 },
@@ -358,7 +361,7 @@ export const ENEMIES = {
     icon: A('mob-scarab.png'),
     hp: 205,
     speed: 62,
-    gold: 12,
+    gold: 6,
     r: 11,
     armor: 0.2,
     res: { magic: 0.25 },
@@ -372,7 +375,7 @@ export const ENEMIES = {
     icon: A('mob-flayer.png'),
     hp: 228,
     speed: 70,
-    gold: 13,
+    gold: 7,
     r: 12,
     armor: 0.1,
     res: { slow: 0.35 },
@@ -386,7 +389,7 @@ export const ENEMIES = {
     icon: A('mob-venomlord.png'),
     hp: 690,
     speed: 34,
-    gold: 24,
+    gold: 12,
     r: 18,
     armor: 0.35,
     res: { freeze: 0.5, slow: 0.5 },
@@ -400,7 +403,7 @@ export const ENEMIES = {
     icon: A('mob-deathlord.png'),
     hp: 1060,
     speed: 28,
-    gold: 30,
+    gold: 15,
     r: 20,
     armor: 0.45,
     res: { magic: 0.45, ranged: 0.3 },
@@ -414,7 +417,7 @@ export const ENEMIES = {
     icon: A('boss-andariel.png'),
     hp: 5200,
     speed: 34,
-    gold: 160,
+    gold: 80,
     r: 26,
     armor: 0.3,
     res: { magic: 0.2 },
@@ -430,7 +433,7 @@ export const ENEMIES = {
     icon: A('boss-duriel.png'),
     hp: 13000,
     speed: 32,
-    gold: 500,
+    gold: 250,
     r: 33,
     armor: 0.45,
     res: { freeze: 0.5 },
@@ -446,7 +449,7 @@ export const ENEMIES = {
     icon: A('boss-mephisto.png'),
     hp: 17000,
     speed: 29,
-    gold: 560,
+    gold: 280,
     r: 34,
     armor: 0.38,
     lives: 9,
@@ -461,7 +464,7 @@ export const ENEMIES = {
     icon: A('boss-diablo.png'),
     hp: 19000,
     speed: 30,
-    gold: 420,
+    gold: 210,
     r: 32,
     armor: 0.35,
     lives: 8,
@@ -477,7 +480,7 @@ export const ENEMIES = {
     icon: A('boss-cow-king.png'),
     hp: 3400,
     speed: 24,
-    gold: 220,
+    gold: 110,
     r: 30,
     armor: 0.35,
     res: { freeze: 0.4, slow: 0.4 },
@@ -493,7 +496,7 @@ export const ENEMIES = {
     icon: A('boss-baal.png'),
     hp: 24000,
     speed: 26,
-    gold: 620,
+    gold: 310,
     r: 34,
     armor: 0.4,
     lives: 10,
@@ -508,8 +511,8 @@ export const ENEMIES = {
 /** 보스(최종) 판별 */
 export const BOSS_TYPES = new Set(['andariel', 'duriel', 'mephisto', 'diablo', 'baal', 'cowKing']);
 
-// ---------------- 맵 5단계: 디아블로 II Act 1 ~ Act 5 (각 30웨이브) ----------------
-export const WAVE_TOTAL = 30;
+// ---------------- 맵 5단계: 디아블로 II Act 1 ~ Act 5 (각 20웨이브) ----------------
+export const WAVE_TOTAL = 20;
 
 // 웨이브 스케일링: v1.0 기준 그대로.
 // 1~10웨이브 1.0 고정, 11웨이브부터 웨이브마다 체력 +10%, 이동속도 +1.2%.
@@ -525,11 +528,12 @@ export const ACT_POOLS = {
   5: ['skeleton', 'cow', 'venomlord', 'deathlord'],
 };
 
-// 30웨이브 피날레 보스 — 각 ACT 원작 대장
+// 20웨이브 피날레 보스 — 각 ACT 원작 대장
 // ACT I 안다리엘 · ACT II 듀리엘 · ACT III 메피스토 · ACT IV 디아블로 · ACT V 바알
 export const ACT_BOSSES = { 1: 'andariel', 2: 'duriel', 3: 'mephisto', 4: 'diablo', 5: 'baal' };
 
-// 10·20웨이브 중간 보스 — 해당 ACT 분위기의 정예(보스급 체력바)
+// 10웨이브 중간 보스 — 해당 ACT 분위기의 정예(보스급 체력바)
+// v2.3: 20웨이브로 줄면서 10웨이브 정예 1종만 쓰인다(둘째 항목은 예전 20웨이브 정예 기록).
 export const ACT_ELITES = {
   1: [
     { t: 'goatman', name: '고트맨 우두머리', hpMul: 3.2, r: 19 },
@@ -553,7 +557,7 @@ export const ACT_ELITES = {
   ],
 };
 
-// 30웨이브 구성 — ACT마다 원작 몬스터 풀로 30웨이브, 10·20 정예, 30 대장 보스
+// 20웨이브 구성 — ACT마다 원작 몬스터 풀로 20웨이브, 10 정예, 20 대장 보스
 // 초반은 가벼운 몹 몇 기, 웨이브마다 완만하게 늘리고 뒤로 갈수록 물량이 폭증한다.
 function buildWaves(actId) {
   const pool = ACT_POOLS[actId] || ACT_POOLS[1];
@@ -561,10 +565,10 @@ function buildWaves(actId) {
   const elites = ACT_ELITES[actId] || ACT_ELITES[1];
   const boss = ACT_BOSSES[actId] || 'andariel';
   const waves = [];
-  for (let i = 0; i < 30; i += 1) {
+  for (let i = 0; i < WAVE_TOTAL; i += 1) {
     const n = i + 1;
-    const s = 1 + Math.floor(i / 4); // 1~8
-    const late = i >= 19 ? 1.5 : 1; // 20웨이브 이후 물량 배증
+    const s = 1 + Math.floor(i / 4); // 1~5
+    const late = i >= 15 ? 1.5 : 1; // 16웨이브 이후 물량 배증
     const cnt = (base) => Math.round(base * late);
     const fast = Math.max(0.5, 1.1 - i * 0.02);
     const champName = `${ENEMIES[p2].name} 정예`;
@@ -576,15 +580,8 @@ function buildWaves(actId) {
         { t: p0, n: 6 + Math.floor(s / 2), gap: 0.7, at: 3 },
         { t: p1, n: 3, gap: 1.2, at: 6 },
       ];
-    } else if (n === 20) {
-      const el = elites[1];
-      groups = [
-        { t: el.t, n: 1, gap: 0, at: 1, elite: true, name: el.name, hpMul: el.hpMul, rMul: 1.2 },
-        { t: p1, n: 6 + Math.floor(s / 2), gap: 0.8, at: 3 },
-        { t: p2, n: 4 + Math.floor(s / 2), gap: 1.2, at: 6 },
-        { t: p0, n: 8, gap: 0.55, at: 10 },
-      ];
-    } else if (n === 30) {
+    } else if (n === WAVE_TOTAL) {
+      // 20웨이브 — 각 ACT 최종 보스 + 호위 무리
       groups = [
         { t: boss, n: 1, gap: 0, at: 1 },
         { t: p0, n: 10 + Math.floor(s / 2), gap: 0.55, at: 4 },
@@ -616,9 +613,9 @@ function buildWaves(actId) {
       }
       if (i >= 9 && i % 3 === 2) groups.push({ t: p2, n: 1 + Math.floor(s / 2), gap: 1.2, at: 4 });
       if (i >= 14) groups.push({ t: p0, n: Math.floor(s * 1.6 * late), gap: 0.5, at: 5 });
-      if (i >= 17) groups.push({ t: p3, n: 1 + Math.floor(s / 3), gap: 1.8, at: 9 });
-      if (i >= 15) groups.push({ t: p2, n: 1 + Math.floor(s / 4), gap: 2.2, at: 7, elite: true, name: champName, hpMul: 3.0, rMul: 1.15 });
-      if (i >= 21) groups.push({ t: p3, n: 1 + Math.floor(s / 5), gap: 2.4, at: 11, elite: true, name: `${ENEMIES[p3].name} 정예`, hpMul: 2.4, rMul: 1.2 });
+      if (i >= 16) groups.push({ t: p3, n: 1 + Math.floor(s / 3), gap: 1.8, at: 9 });
+      if (i >= 11) groups.push({ t: p2, n: 1 + Math.floor(s / 4), gap: 2.2, at: 7, elite: true, name: champName, hpMul: 3.0, rMul: 1.15 });
+      if (i >= 17) groups.push({ t: p3, n: 1 + Math.floor(s / 5), gap: 2.4, at: 11, elite: true, name: `${ENEMIES[p3].name} 정예`, hpMul: 2.4, rMul: 1.2 });
     }
     waves.push(groups);
   }

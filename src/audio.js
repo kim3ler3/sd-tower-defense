@@ -253,85 +253,272 @@ function pad(c, dest, t, midis, dur, gain, pan = 0) {
   }
 }
 
-// ---------- BGM 데이터 ----------
+// ---------- v2.3 다크 판타지 악기 ----------
 
+// 12현 어쿠스틱 기타 핑거링 — 줄 튕기는 노이즈 어택 + 옥타브 코스 배음이 빠르게 잦아드는 트리스트람 느낌
+function guitar(c, dest, t, midi, dur, gain, pan = 0) {
+  const f = mtof(midi);
+  const out = panned(c, dest, pan);
+  // 줄을 튕기는 순간(손끝·손톱 마찰)
+  if (noiseBuf) {
+    const src = c.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = clamp(f * 2.4, 320, 5200);
+    bp.Q.value = 1.5;
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * 0.55), t + 0.004);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(out);
+    src.start(t, Math.random() * 1.2);
+    src.stop(t + 0.1);
+    voice(t);
+  }
+  // 줄 본체 + 12현의 옥타브 코스(살짝 어긋난 두 줄)
+  const parts = [
+    [1, 1, 'triangle'],
+    [2.005, 0.3, 'triangle'],
+    [1.0035, 0.45, 'sine'],
+    [3.01, 0.09, 'sine'],
+  ];
+  for (const [mul, amp, type] of parts) {
+    const osc = c.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f * mul, t);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(clamp(f * 6.5, 900, 4200), t);
+    lp.frequency.exponentialRampToValueAtTime(clamp(f * 1.6, 240, 1600), t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * amp), t + 0.009);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(out);
+    osc.start(t);
+    osc.stop(t + dur + 0.03);
+    voice(t);
+  }
+}
+
+// 어두운 저음 드론 — 낮게 깔리는 패드(사인 + 약한 톱니)로 공기를 무겁게 만든다
+function drone(c, dest, t, midi, dur, gain, pan = 0) {
+  const f = mtof(midi);
+  const out = panned(c, dest, pan);
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(300, t);
+  lp.Q.value = 0.8;
+  lp.connect(out);
+  for (const [det, type, amp] of [[1, 'sine', 1], [2, 'triangle', 0.2], [1.006, 'sawtooth', 0.12], [0.5, 'sine', 0.35]]) {
+    const osc = c.createOscillator();
+    osc.type = type;
+    osc.frequency.value = f * det;
+    const g = c.createGain();
+    const peak = Math.max(0.0002, gain * amp);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + Math.min(2.6, dur * 0.4));
+    g.gain.setValueAtTime(peak, t + Math.max(0.6, dur - 1.8));
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g);
+    g.connect(lp);
+    osc.start(t);
+    osc.stop(t + dur + 0.06);
+    voice(t);
+  }
+}
+
+// 어두운 타악(다이코·전쟁북) — 배를 때리는 저음 + 몸통 노이즈
+function warDrum(c, dest, t, o = {}) {
+  const out = panned(c, dest, o.pan || 0);
+  const gain = o.gain ?? 0.09;
+  const dur = o.dur ?? 0.42;
+  tone(c, t, { freq: o.freq ?? 78, end: o.end ?? 38, dur, type: 'sine', gain, attack: 0.004, dest: out });
+  noise(c, t, { type: 'lowpass', freq: 460, freqEnd: 90, dur: dur * 0.85, gain: gain * 0.5, dest: out, attack: 0.003 });
+  if (o.accent) {
+    noise(c, t, { type: 'bandpass', freq: 2100, q: 0.9, dur: 0.06, gain: gain * 0.22, dest: out });
+    tone(c, t, { freq: 148, end: 62, dur: dur * 0.6, type: 'triangle', gain: gain * 0.35, dest: out });
+  }
+}
+
+// 낮은 현 베이스 기타 — 어두운 저역을 단단히 받쳐 준다
+function bassGuitar(c, dest, t, midi, dur, gain, pan = 0) {
+  const f = mtof(midi);
+  const out = panned(c, dest, pan);
+  if (noiseBuf) {
+    const src = c.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    const lp0 = c.createBiquadFilter();
+    lp0.type = 'lowpass';
+    lp0.frequency.value = 700;
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * 0.4), t + 0.006);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    src.connect(lp0);
+    lp0.connect(ng);
+    ng.connect(out);
+    src.start(t, Math.random());
+    src.stop(t + 0.12);
+    voice(t);
+  }
+  for (const [mul, type, amp] of [[1, 'triangle', 1], [2, 'sine', 0.3]]) {
+    const osc = c.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f * mul, t);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(620, t);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * amp), t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(out);
+    osc.start(t);
+    osc.stop(t + dur + 0.03);
+    voice(t);
+  }
+}
+
+// 쓸쓸한 남성 합창(오르간풍) — 아주 느린 어택으로 깔리는 화음
+function choir(c, dest, t, midis, dur, gain) {
+  const out = panned(c, dest, 0);
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(760, t);
+  lp.frequency.linearRampToValueAtTime(1180, t + dur * 0.6);
+  lp.connect(out);
+  for (const m of midis) {
+    const base = mtof(m);
+    for (const det of [1, 1.005, 0.995]) {
+      const osc = c.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = base * det;
+      const g = c.createGain();
+      const peak = Math.max(0.0002, gain * (det === 1 ? 1 : 0.55));
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(peak, t + Math.min(3.2, dur * 0.45));
+      g.gain.setValueAtTime(peak, t + Math.max(0.8, dur - 2.2));
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g);
+      g.connect(lp);
+      osc.start(t);
+      osc.stop(t + dur + 0.08);
+      voice(t);
+    }
+  }
+}
+
+// ---------- BGM 데이터 (v2.3: 다크 판타지 리워크) ----------
+
+// 로비 — 트리스트람풍 12현 어쿠스틱 아르페지오(단조·하모닉 마이너) + 어두운 저음 드론
 function lobbyEvents() {
   const ev = [];
-  // 오르골/마림바 멜로디 (C 장조, 8마디)
-  const mel = [
-    [0, 1.4, 76], [1.5, 0.45, 79], [2, 1.8, 81],
-    [4, 0.9, 79], [5, 0.9, 76], [6, 1.4, 74],
-    [8, 0.9, 74], [9, 0.9, 76], [10, 1.8, 79],
-    [12, 1.3, 81], [13.5, 0.5, 79], [14, 1.8, 76],
-    [16, 0.9, 72], [17, 0.9, 74], [18, 1.8, 76],
-    [20, 0.9, 79], [21, 0.9, 81], [22, 1.8, 79],
-    [24, 0.9, 76], [25, 0.9, 74], [26, 1.8, 72],
-    [28, 2.6, 74],
+  const spb = 60 / 64; // TRACKS.lobby.bpm 과 같아야 한다
+  // 8마디(32박): Am · F · G · Am · Dm · E(하모닉 마이너) · Am · E
+  const chords = [
+    [57, 60, 64, 69],
+    [53, 57, 60, 65],
+    [55, 59, 62, 67],
+    [57, 60, 64, 69],
+    [50, 53, 57, 62],
+    [52, 56, 59, 64],
+    [57, 60, 64, 69],
+    [52, 56, 59, 64],
   ];
-  for (const [beat, dur, midi] of mel) {
-    ev.push({ inst: 'pluck', beat, dur, midi, gain: 0.072, pan: -0.1 });
-  }
-  // 두 마디씩 이어지는 포근한 화음
-  ev.push({ inst: 'pad', beat: 0, dur: 8, midis: [60, 64, 67], gain: 0.03 });
-  ev.push({ inst: 'pad', beat: 8, dur: 8, midis: [57, 60, 64], gain: 0.03 });
-  ev.push({ inst: 'pad', beat: 16, dur: 8, midis: [57, 60, 65], gain: 0.03 });
-  ev.push({ inst: 'pad', beat: 24, dur: 8, midis: [55, 59, 62], gain: 0.03 });
-  // 낮게 깔리는 베이스
-  const roots = [[0, 48], [4, 48], [8, 45], [12, 45], [16, 53], [20, 53], [24, 55], [28, 55]];
-  for (const [beat, midi] of roots) {
-    ev.push({ inst: 'bass', beat, dur: 1.9, midi, gain: 0.055 });
-    ev.push({ inst: 'bass', beat: beat + 2.5, dur: 1.0, midi: midi + 7, gain: 0.03 });
-  }
-  // 반짝이는 벨 장식
-  ev.push({ inst: 'bell', beat: 6.5, midi: 84, gain: 0.02, len: 2.2, pan: 0.3 });
-  ev.push({ inst: 'bell', beat: 22.5, midi: 88, gain: 0.016, len: 2.0, pan: -0.3 });
-  ev.push({ inst: 'bell', beat: 30.5, midi: 84, gain: 0.018, len: 2.4, pan: 0.2 });
+  const pat = [0, 1, 2, 1, 0, 2, 3, 2];
+  const durSec = Math.max(0.85, spb * 2.7);
+  chords.forEach((ch, bar) => {
+    pat.forEach((idx, step) => {
+      ev.push({
+        inst: 'guitar',
+        beat: bar * 4 + step * 0.5,
+        midi: ch[idx],
+        dur: durSec,
+        gain: step === 0 ? 0.075 : step % 2 ? 0.048 : 0.06,
+        pan: step % 2 ? 0.22 : -0.2,
+      });
+    });
+    // 저음현 오픈 스트링
+    ev.push({ inst: 'bassg', beat: bar * 4, midi: ch[0] - 12, dur: spb * 3.2, gain: 0.075 });
+    ev.push({ inst: 'bassg', beat: bar * 4 + 2.5, midi: ch[0] - 5, dur: spb * 1.4, gain: 0.042 });
+  });
+  // 낮게 깔리는 드론 (Am → Dm → Am)
+  ev.push({ inst: 'drone', beat: 0, midi: 33, dur: spb * 16, gain: 0.055 });
+  ev.push({ inst: 'drone', beat: 16, midi: 38, dur: spb * 8, gain: 0.045 });
+  ev.push({ inst: 'drone', beat: 24, midi: 33, dur: spb * 8, gain: 0.05 });
+  // 쓸쓸한 합창 화음
+  ev.push({ inst: 'choir', beat: 0, midis: [45, 52, 57], dur: spb * 8, gain: 0.019 });
+  ev.push({ inst: 'choir', beat: 16, midis: [41, 50, 57], dur: spb * 8, gain: 0.017 });
+  // 이따금 떨어지는 기타 멜로디(한 옥타브 위)
+  const mel = [
+    [6.5, 76], [7, 74], [7.5, 72],
+    [14.5, 71], [15, 69],
+    [22.5, 69], [23, 72], [23.5, 74],
+    [30.5, 76], [31, 74],
+  ];
+  for (const [beat, midi] of mel) ev.push({ inst: 'guitar', beat, midi, dur: durSec * 1.15, gain: 0.05, pan: -0.25 });
   return { events: ev, loopBeats: 32 };
 }
 
+// 전투 — Dm 긴장 오스티나토 기타 + 어두운 전쟁북 + 저음 드론
 function battleEvents() {
   const ev = [];
-  // 아기자기한 8분음표 아르페지오 (Am · F · C · G)
-  const bars = [
-    [69, 72, 76], [65, 69, 72], [67, 72, 76], [67, 71, 74],
-    [69, 72, 76], [65, 69, 72], [67, 71, 74], [67, 72, 76],
+  const spb = 60 / 96; // TRACKS.battle.bpm 과 같아야 한다
+  const chords = [
+    [50, 53, 57, 62], // Dm
+    [50, 53, 57, 62], // Dm
+    [46, 50, 53, 58], // Bb
+    [45, 49, 52, 57], // A
+    [50, 53, 57, 62], // Dm
+    [43, 46, 50, 55], // Gm
+    [46, 50, 53, 58], // Bb
+    [45, 49, 52, 57], // A
   ];
-  const pattern = [0, 1, 2, 1, 0, 2, 1, 2];
-  bars.forEach((tones, bar) => {
-    pattern.forEach((idx, step) => {
+  const ost = [0, 0, 1, 2, 0, 2, 1, 3];
+  const durSec = Math.max(0.3, spb * 1.15);
+  chords.forEach((ch, bar) => {
+    ost.forEach((idx, step) => {
       ev.push({
-        inst: 'pluck',
+        inst: 'guitar',
         beat: bar * 4 + step * 0.5,
-        dur: 0.42,
-        midi: tones[idx],
-        gain: 0.046,
-        pan: step % 2 ? 0.24 : -0.22,
+        midi: ch[idx],
+        dur: durSec,
+        gain: step === 0 ? 0.062 : step % 2 ? 0.034 : 0.045,
+        pan: step % 2 ? 0.26 : -0.24,
       });
     });
+    ev.push({ inst: 'bassg', beat: bar * 4, midi: ch[0] - 12, dur: spb * 1.8, gain: 0.08 });
+    ev.push({ inst: 'bassg', beat: bar * 4 + 2, midi: ch[0] - 12, dur: spb * 1.2, gain: 0.055 });
+    ev.push({ inst: 'bassg', beat: bar * 4 + 3, midi: ch[0] - 5, dur: spb * 0.85, gain: 0.04 });
   });
-  // 통통 튀는 베이스
-  const rootBars = [45, 41, 48, 43, 45, 41, 43, 48];
-  rootBars.forEach((root, bar) => {
-    for (const off of [0, 1.5, 2.5, 3.5]) {
-      ev.push({ inst: 'bass', beat: bar * 4 + off, dur: 0.55, midi: root, gain: 0.062 });
-    }
-  });
-  // 부드러운 리듬 (발로 두드리는 킥 · 셰이커)
+  // 어두운 타악 리듬 — 전쟁북
   for (let bar = 0; bar < 8; bar += 1) {
-    for (const off of [0, 2]) ev.push({ inst: 'kick', beat: bar * 4 + off, gain: 0.062 });
-    for (const off of [0.5, 1.5, 2.5, 3.5]) ev.push({ inst: 'tick', beat: bar * 4 + off, gain: 0.012 });
+    ev.push({ inst: 'taiko', beat: bar * 4, gain: 0.095, accent: true });
+    ev.push({ inst: 'taiko', beat: bar * 4 + 1.5, gain: 0.042 });
+    ev.push({ inst: 'taiko', beat: bar * 4 + 2, gain: 0.068 });
+    ev.push({ inst: 'taiko', beat: bar * 4 + 3.5, gain: 0.048, accent: bar % 2 === 1 });
+    for (const off of [0.5, 1.5, 2.5, 3.5]) ev.push({ inst: 'tick', beat: bar * 4 + off, gain: 0.0075 });
   }
-  // 가끔 나오는 리드 멜로디
+  // 낮게 깔리는 드론
+  ev.push({ inst: 'drone', beat: 0, midi: 38, dur: spb * 16, gain: 0.05 });
+  ev.push({ inst: 'drone', beat: 16, midi: 38, dur: spb * 16, gain: 0.05 });
+  // 긴장을 끌어올리는 불협화음 리드
   const lead = [
-    [0, 0.5, 69], [0.5, 0.5, 72], [1, 1.2, 74], [2, 1.1, 76], [3.5, 0.5, 74],
-    [4, 0.9, 72], [5, 1.4, 69], [7, 0.9, 67],
-    [16, 0.5, 76], [16.5, 0.5, 79], [17, 1.4, 81], [19, 0.5, 79],
-    [20, 0.9, 76], [21, 0.9, 74], [22, 1.8, 72],
-    [24, 0.5, 74], [24.5, 0.5, 76], [25, 1.2, 79], [26.5, 1.4, 76],
+    [12, 0.5, 75], [12.5, 0.5, 74], [13, 1.4, 70],
+    [20, 0.5, 70], [20.5, 0.5, 69], [21, 1.6, 65],
+    [28, 0.5, 74], [28.5, 0.5, 75], [29, 2.2, 74],
   ];
-  for (const [beat, dur, midi] of lead) {
-    ev.push({ inst: 'lead', beat, dur, midi, gain: 0.034, pan: 0.1 });
-  }
+  for (const [beat, dur, midi] of lead) ev.push({ inst: 'lead', beat, dur, midi, gain: 0.028, pan: 0.12 });
   return { events: ev, loopBeats: 32 };
 }
 
@@ -339,11 +526,17 @@ const lobby = lobbyEvents();
 const battle = battleEvents();
 
 const TRACKS = {
-  lobby: { bpm: 76, gain: 0.9, loopBeats: lobby.loopBeats, events: lobby.events },
-  battle: { bpm: 116, gain: 0.82, loopBeats: battle.loopBeats, events: battle.events },
+  lobby: { bpm: 64, gain: 0.9, loopBeats: lobby.loopBeats, events: lobby.events },
+  battle: { bpm: 96, gain: 0.85, loopBeats: battle.loopBeats, events: battle.events },
 };
 
 const INST = {
+  // v2.3 다크 판타지 악기
+  guitar: (c, dest, t, e) => guitar(c, dest, t, e.midi, clamp(e.dur ?? 1.2, 0.2, 4), e.gain ?? 0.05, e.pan ?? 0),
+  drone: (c, dest, t, e) => drone(c, dest, t, e.midi, clamp(e.dur ?? 8, 1.2, 40), e.gain ?? 0.05, e.pan ?? 0),
+  choir: (c, dest, t, e) => choir(c, dest, t, e.midis, clamp(e.dur ?? 8, 2, 40), e.gain ?? 0.02),
+  taiko: (c, dest, t, e) => warDrum(c, dest, t, { gain: e.gain ?? 0.08, accent: !!e.accent }),
+  bassg: (c, dest, t, e) => bassGuitar(c, dest, t, e.midi, clamp(e.dur ?? 1, 0.16, 4), e.gain ?? 0.06, e.pan ?? 0),
   pluck: (c, dest, t, e, spb) => {
     const dur = clamp((e.dur ?? 0.5) * spb, 0.18, 2.2);
     pluck(c, dest, t, e.midi, dur, e.gain ?? 0.05, e.pan ?? 0);
@@ -372,10 +565,10 @@ const INST = {
       filter: 2600,
     }),
   kick: (c, dest, t, e) => {
-    tone(c, t, { freq: 96, end: 52, dur: 0.13, type: 'sine', gain: e.gain ?? 0.06, attack: 0.003, dest });
+    warDrum(c, dest, t, { gain: e.gain ?? 0.07, dur: 0.2 });
   },
   tick: (c, dest, t, e) => {
-    noise(c, t, { type: 'highpass', freq: 7200, dur: 0.035, gain: e.gain ?? 0.012, dest });
+    noise(c, t, { type: 'highpass', freq: 7600, dur: 0.032, gain: e.gain ?? 0.01, dest });
   },
 };
 
@@ -544,6 +737,120 @@ export function duckMusic(on) {
 
 // ---------- 효과음 ----------
 
+// ---------- v2.3 다크 판타지 효과음 소스 ----------
+
+// 활시위가 팽팽하게 튀는 소리 + 화살이 바람을 가르는 소리
+function bowShot(c, t, d, g, heavy = 1) {
+  noise(c, t, { type: 'bandpass', freq: 2600, freqEnd: 1100, q: 2.4, dur: 0.08, gain: 0.055 * g * heavy, dest: d, attack: 0.001 });
+  tone(c, t, { freq: 300, end: 132, dur: 0.1, type: 'triangle', gain: 0.032 * g * heavy, dest: d, filter: 1600 });
+  noise(c, t + 0.02, { type: 'bandpass', freq: 3400, freqEnd: 780, q: 0.7, dur: 0.18, gain: 0.03 * g, dest: d, attack: 0.012 });
+  tone(c, t + 0.01, { freq: 880, end: 420, dur: 0.07, type: 'sine', gain: 0.012 * g, dest: d });
+}
+
+// 번개가 터지는 날카로운 파열음 + 전기 지지직 잔향
+function furyZap(c, t, d, g, power = 1) {
+  noise(c, t, { type: 'highpass', freq: 2200, dur: 0.07, gain: 0.095 * g * power, dest: d, attack: 0.001 });
+  tone(c, t, { freq: 2600, end: 340, dur: 0.13, type: 'square', gain: 0.05 * g * power, dest: d, filter: 5600 });
+  tone(c, t, { freq: 92, end: 44, dur: 0.22, type: 'sine', gain: 0.06 * g * power, dest: d });
+  for (let i = 0; i < 5; i += 1) {
+    noise(c, t + 0.045 + i * 0.028, { type: 'bandpass', freq: 3200 + i * 700, q: 3.2, dur: 0.045, gain: (0.02 - i * 0.002) * g, dest: d, pan: i % 2 ? 0.3 : -0.3 });
+  }
+}
+
+// 얼음 결정이 깨지는 소리 + 묵직한 눈보라 저음
+function iceShatter(c, t, d, g, heavy = 1) {
+  [2350, 2900, 3550, 4600].forEach((f, i) => {
+    tone(c, t + i * 0.018, { freq: f, end: f * 0.55, dur: 0.13 + i * 0.03, type: 'sine', gain: (0.03 - i * 0.004) * g, dest: d, pan: i % 2 ? 0.28 : -0.26 });
+  });
+  noise(c, t, { type: 'highpass', freq: 4800, dur: 0.14, gain: 0.045 * g, dest: d, attack: 0.001 });
+  tone(c, t, { freq: 74, end: 46, dur: 0.55 * heavy, type: 'sine', gain: 0.075 * g, attack: 0.03, dest: d });
+  noise(c, t + 0.02, { type: 'lowpass', freq: 620, freqEnd: 200, dur: 0.4 * heavy, gain: 0.04 * g, dest: d, attack: 0.05 });
+}
+
+// 쇠붙이가 무겁게 회전하며 바람을 가르는 소리
+function steelWhirl(c, t, d, g) {
+  noise(c, t, { type: 'bandpass', freq: 620, freqEnd: 2600, q: 1.2, dur: 0.32, gain: 0.06 * g, dest: d, attack: 0.05 });
+  tone(c, t, { freq: 148, end: 88, dur: 0.28, type: 'sawtooth', gain: 0.03 * g, dest: d, filter: 900 });
+  noise(c, t + 0.07, { type: 'bandpass', freq: 3900, q: 2.2, dur: 0.18, gain: 0.022 * g, dest: d });
+  tone(c, t + 0.1, { freq: 320, end: 180, dur: 0.2, type: 'triangle', gain: 0.014 * g, dest: d, filter: 1500 });
+}
+
+// 성스럽고 묵직한 망치 울림(메탈릭 공명)
+function holyHammer(c, t, d, g) {
+  tone(c, t, { freq: 104, end: 46, dur: 0.42, type: 'sine', gain: 0.12 * g, dest: d });
+  [523, 784, 1046, 1568].forEach((f, i) => {
+    tone(c, t + i * 0.004, { freq: f, dur: 0.62 - i * 0.07, type: 'sine', gain: (0.032 / (i + 1)) * g, dest: d, pan: i % 2 ? 0.22 : -0.22 });
+  });
+  noise(c, t, { type: 'bandpass', freq: 2300, q: 1.7, dur: 0.09, gain: 0.032 * g, dest: d });
+  tone(c, t + 0.03, { freq: 1318, dur: 0.95, type: 'sine', gain: 0.012 * g, attack: 0.06, dest: d });
+}
+
+// 음산한 뼈 마찰·관통음
+function bonePierce(c, t, d, g, hit = false) {
+  noise(c, t, { type: 'bandpass', freq: 820, freqEnd: 2700, q: 2.6, dur: 0.17, gain: 0.05 * g, dest: d, attack: 0.012 });
+  tone(c, t, { freq: 220, end: 560, dur: 0.15, type: 'triangle', gain: 0.03 * g, dest: d, filter: 1900 });
+  tone(c, t + 0.02, { freq: 66, end: 40, dur: 0.34, type: 'sine', gain: 0.055 * g, dest: d });
+  noise(c, t + 0.05, { type: 'highpass', freq: 4200, dur: 0.08, gain: 0.02 * g, dest: d });
+  if (hit) {
+    tone(c, t + 0.02, { freq: 420, end: 180, dur: 0.12, type: 'square', gain: 0.016 * g, dest: d, filter: 2400 });
+    noise(c, t + 0.03, { type: 'bandpass', freq: 1600, q: 1.4, dur: 0.1, gain: 0.04 * g, dest: d });
+  }
+}
+
+// 낮은 소 울음 — 헬카우 젖소
+function cowMoo(c, t, d, g) {
+  const osc = c.createOscillator();
+  osc.type = 'sawtooth';
+  const f0 = 96;
+  osc.frequency.setValueAtTime(f0, t);
+  osc.frequency.linearRampToValueAtTime(f0 * 1.22, t + 0.14);
+  osc.frequency.linearRampToValueAtTime(f0 * 0.8, t + 0.52);
+  const bp = c.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 430;
+  bp.Q.value = 2.4;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 1250;
+  const g2 = c.createGain();
+  g2.gain.setValueAtTime(0.0001, t);
+  g2.gain.linearRampToValueAtTime(0.055 * g, t + 0.09);
+  g2.gain.linearRampToValueAtTime(0.0001, t + 0.8);
+  osc.connect(bp);
+  bp.connect(lp);
+  lp.connect(g2);
+  g2.connect(d);
+  osc.start(t);
+  osc.stop(t + 0.84);
+  voice(t);
+  noise(c, t + 0.02, { type: 'lowpass', freq: 700, dur: 0.4, gain: 0.012 * g, dest: d, attack: 0.06 });
+}
+
+// 어두운 전쟁 뿔피리(웨이브 시작)
+function warHorn(c, t, d, g) {
+  for (const [midi, amp] of [[38, 1], [45, 0.55], [50, 0.3]]) {
+    const osc = c.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(mtof(midi) * 0.985, t);
+    osc.frequency.linearRampToValueAtTime(mtof(midi), t + 0.12);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(520, t);
+    lp.frequency.linearRampToValueAtTime(1400, t + 0.2);
+    lp.frequency.linearRampToValueAtTime(700, t + 0.9);
+    const gg = c.createGain();
+    gg.gain.setValueAtTime(0.0001, t);
+    gg.gain.linearRampToValueAtTime(0.05 * amp * g, t + 0.09);
+    gg.gain.linearRampToValueAtTime(0.0001, t + 1.0);
+    osc.connect(lp);
+    lp.connect(gg);
+    gg.connect(d);
+    osc.start(t);
+    osc.stop(t + 1.05);
+    voice(t);
+  }
+}
+
 const SFX = {
   click: {
     cd: 0.04,
@@ -592,9 +899,10 @@ const SFX = {
     cd: 0.6,
     pri: 2,
     play: (c, t, d, g) => {
-      tone(c, t, { freq: 392, dur: 0.22, type: 'triangle', gain: 0.055 * g, attack: 0.02, dest: d, filter: 2000 });
-      tone(c, t + 0.12, { freq: 523, dur: 0.32, type: 'triangle', gain: 0.06 * g, attack: 0.02, dest: d, filter: 2200 });
-      noise(c, t, { type: 'highpass', freq: 3000, dur: 0.3, gain: 0.014 * g, dest: d });
+      // 어두운 전쟁 뿔피리 + 다이코 한 방
+      warHorn(c, t, d, g * 0.9);
+      warDrum(c, d, t, { gain: 0.1 * g, accent: true, freq: 72, end: 36, dur: 0.5 });
+      noise(c, t + 0.02, { type: 'lowpass', freq: 1800, freqEnd: 300, dur: 0.5, gain: 0.016 * g, dest: d, attack: 0.05 });
     },
   },
   leak: {
@@ -627,10 +935,12 @@ const SFX = {
     cd: 0.5,
     pri: 3,
     play: (c, t, d, g) => {
-      [88, 91, 96, 91, 100].forEach((m, i) => bell(c, d, t + i * 0.055, m, 0.02 * g, 0.9, i % 2 ? 0.3 : -0.3));
-      tone(c, t, { freq: 1600, end: 2800, dur: 0.32, type: 'sine', gain: 0.03 * g, dest: d });
-      noise(c, t, { type: 'highpass', freq: 6000, dur: 0.34, gain: 0.026 * g, dest: d });
-      tone(c, t, { freq: 48, dur: 0.8, type: 'sine', gain: 0.04 * g, attack: 0.08, dest: d });
+      // 서리 결정이 우수수 깨지며 얼어붙는 소리
+      iceShatter(c, t, d, g, 1.3);
+      for (let i = 0; i < 6; i += 1) {
+        tone(c, t + 0.1 + i * 0.045, { freq: 2400 + i * 420, end: (2400 + i * 420) * 0.7, dur: 0.18, type: 'sine', gain: 0.016 * g, dest: d, pan: i % 2 ? 0.35 : -0.35 });
+      }
+      tone(c, t, { freq: 44, dur: 1.1, type: 'sine', gain: 0.05 * g, attack: 0.1, dest: d });
     },
   },
   victory: {
@@ -658,10 +968,12 @@ const SFX = {
     cd: 0.8,
     pri: 3,
     play: (c, t, d, g) => {
-      tone(c, t, { freq: 100, end: 38, dur: 0.5, type: 'sine', gain: 0.16 * g, dest: d });
-      noise(c, t, { type: 'lowpass', freq: 1200, freqEnd: 200, dur: 0.45, gain: 0.1 * g, dest: d });
-      pluck(c, d, t + 0.12, 84, 0.5, 0.05 * g);
-      bell(c, d, t + 0.2, 91, 0.02 * g, 1.5);
+      // 거대한 것이 쓰러지는 묵직한 붕괴음
+      tone(c, t, { freq: 96, end: 30, dur: 0.85, type: 'sine', gain: 0.2 * g, dest: d });
+      noise(c, t, { type: 'lowpass', freq: 1400, freqEnd: 160, dur: 0.8, gain: 0.12 * g, dest: d, attack: 0.01 });
+      warDrum(c, d, t, { gain: 0.12 * g, accent: true, freq: 62, end: 28, dur: 0.7 });
+      bonePierce(c, t + 0.06, d, g * 0.7, true);
+      [67, 64, 58].forEach((m, i) => tone(c, t + 0.18 + i * 0.1, { freq: mtof(m), dur: 0.8, type: 'triangle', gain: 0.03 * g, dest: d, filter: 1400 }));
     },
   },
 
@@ -669,44 +981,69 @@ const SFX = {
   'fire:arrow': {
     cd: 0.07,
     pri: 0,
+    play: (c, t, d, g) => bowShot(c, t, d, g),
+  },
+  // 라이트닝 퓨리 — 날카로운 번개 파열음 + 전기 잔향
+  'fire:fury': {
+    cd: 0.1,
+    pri: 1,
+    play: (c, t, d, g) => furyZap(c, t, d, g, 1),
+  },
+  // 티리얼 5스킬 — 성스러운 종소리 + 전기 파열이 겹치는 화려한 한 방
+  'fire:tyrael': {
+    cd: 0.12,
+    pri: 1,
     play: (c, t, d, g) => {
-      tone(c, t, { freq: 640, end: 330, dur: 0.06, type: 'triangle', gain: 0.038 * g, dest: d });
-      noise(c, t, { type: 'bandpass', freq: 1900, q: 1.6, dur: 0.045, gain: 0.017 * g, dest: d });
+      holyHammer(c, t, d, g * 0.75);
+      furyZap(c, t + 0.01, d, g * 0.55, 0.8);
+      iceShatter(c, t + 0.02, d, g * 0.4, 0.7);
     },
+  },
+  // 블레시드 해머 — 성스럽고 묵직한 망치 울림
+  'fire:hammer': {
+    cd: 0.14,
+    pri: 1,
+    play: (c, t, d, g) => holyHammer(c, t, d, g),
   },
   'fire:bomb': {
     cd: 0.11,
     pri: 0,
     play: (c, t, d, g) => {
-      tone(c, t, { freq: 155, end: 78, dur: 0.12, type: 'sine', gain: 0.065 * g, dest: d });
-      noise(c, t, { type: 'lowpass', freq: 600, dur: 0.08, gain: 0.03 * g, dest: d });
+      tone(c, t, { freq: 148, end: 70, dur: 0.13, type: 'sine', gain: 0.062 * g, dest: d });
+      noise(c, t, { type: 'lowpass', freq: 560, dur: 0.09, gain: 0.03 * g, dest: d });
     },
+  },
+  // 휠윈드 — 묵직한 쇠붙이 회전 바람
+  'fire:whirl': {
+    cd: 0.16,
+    pri: 1,
+    play: (c, t, d, g) => steelWhirl(c, t, d, g),
   },
   'fire:snow': {
     cd: 0.1,
     pri: 0,
     play: (c, t, d, g) => {
-      tone(c, t, { freq: 1500, end: 2300, dur: 0.09, type: 'sine', gain: 0.024 * g, dest: d });
-      noise(c, t, { type: 'highpass', freq: 3200, dur: 0.08, gain: 0.014 * g, dest: d });
+      // 차가운 얼음 결정이 맺히는 소리(가볍게)
+      tone(c, t, { freq: 1580, end: 2350, dur: 0.1, type: 'sine', gain: 0.022 * g, dest: d });
+      noise(c, t, { type: 'highpass', freq: 4200, dur: 0.09, gain: 0.016 * g, dest: d, attack: 0.002 });
+      tone(c, t + 0.01, { freq: 72, end: 48, dur: 0.24, type: 'sine', gain: 0.03 * g, attack: 0.02, dest: d });
     },
   },
   'fire:star': {
     cd: 0.12,
     pri: 0,
-    play: (c, t, d, g) => {
-      tone(c, t, { freq: 1900, end: 900, dur: 0.05, type: 'square', gain: 0.024 * g, dest: d, filter: 3600 });
-      noise(c, t, { type: 'highpass', freq: 5000, dur: 0.045, gain: 0.016 * g, dest: d });
-    },
+    play: (c, t, d, g) => furyZap(c, t, d, g, 0.7),
   },
-  // 가시 두더지 — 땅을 박차고 가시가 솟는 소리
+  // 본 스피어 — 음산한 뼈 마찰음
   'fire:spike': {
     cd: 0.14,
     pri: 1,
-    play: (c, t, d, g) => {
-      tone(c, t, { freq: 185, end: 68, dur: 0.17, type: 'triangle', gain: 0.075 * g, dest: d, filter: 720 });
-      noise(c, t, { type: 'bandpass', freq: 620, freqEnd: 2600, q: 1.2, dur: 0.24, gain: 0.052 * g, dest: d, attack: 0.035 });
-      tone(c, t + 0.055, { freq: 480, end: 920, dur: 0.15, type: 'sawtooth', gain: 0.018 * g, dest: d, filter: 1900 });
-    },
+    play: (c, t, d, g) => bonePierce(c, t, d, g, false),
+  },
+  'fire:bone': {
+    cd: 0.14,
+    pri: 1,
+    play: (c, t, d, g) => bonePierce(c, t, d, g, false),
   },
 
   // ---- 타격음 (손맛의 핵심) ----
@@ -714,8 +1051,35 @@ const SFX = {
     cd: 0.05,
     pri: 1,
     play: (c, t, d, g) => {
-      noise(c, t, { type: 'bandpass', freq: 1500, q: 1.3, dur: 0.07, gain: 0.105 * g, dest: d });
-      tone(c, t, { freq: 340, end: 165, dur: 0.09, type: 'triangle', gain: 0.085 * g, dest: d, filter: 1400 });
+      noise(c, t, { type: 'bandpass', freq: 1400, q: 1.2, dur: 0.08, gain: 0.1 * g, dest: d });
+      tone(c, t, { freq: 300, end: 140, dur: 0.11, type: 'triangle', gain: 0.085 * g, dest: d, filter: 1300 });
+      noise(c, t + 0.01, { type: 'bandpass', freq: 2800, q: 2, dur: 0.05, gain: 0.03 * g, dest: d });
+    },
+  },
+  // 라이트닝 퓨리 명중 — 번개가 꿰뚫는 소리
+  'hit:fury': {
+    cd: 0.07,
+    pri: 1,
+    play: (c, t, d, g) => furyZap(c, t, d, g, 0.8),
+  },
+  // 블레시드 해머 명중 — 금속 공명 타격
+  'hit:hammer': {
+    cd: 0.07,
+    pri: 1,
+    play: (c, t, d, g) => {
+      tone(c, t, { freq: 118, end: 52, dur: 0.3, type: 'sine', gain: 0.11 * g, dest: d });
+      [784, 1175, 1568].forEach((f, i) => tone(c, t, { freq: f, dur: 0.4 - i * 0.08, type: 'sine', gain: 0.026 * g / (i + 1), dest: d, pan: i % 2 ? 0.2 : -0.2 }));
+      noise(c, t, { type: 'bandpass', freq: 2600, q: 1.5, dur: 0.07, gain: 0.03 * g, dest: d });
+    },
+  },
+  // 휠윈드 참격 — 둔탁하게 베어내는 소리
+  'hit:whirl': {
+    cd: 0.06,
+    pri: 1,
+    play: (c, t, d, g) => {
+      noise(c, t, { type: 'bandpass', freq: 900, freqEnd: 380, q: 1.1, dur: 0.12, gain: 0.11 * g, dest: d });
+      tone(c, t, { freq: 170, end: 62, dur: 0.16, type: 'triangle', gain: 0.09 * g, dest: d, filter: 900 });
+      noise(c, t + 0.01, { type: 'bandpass', freq: 3400, q: 2.2, dur: 0.06, gain: 0.028 * g, dest: d });
     },
   },
   'hit:bomb': {
@@ -730,55 +1094,41 @@ const SFX = {
   'hit:snow': {
     cd: 0.075,
     pri: 1,
-    play: (c, t, d, g) => {
-      tone(c, t, { freq: 2450, dur: 0.1, type: 'sine', gain: 0.045 * g, dest: d });
-      tone(c, t, { freq: 3200, dur: 0.07, type: 'sine', gain: 0.024 * g, dest: d, pan: 0.2 });
-      tone(c, t, { freq: 1800, end: 2650, dur: 0.1, type: 'sine', gain: 0.02 * g, dest: d });
-      noise(c, t, { type: 'highpass', freq: 5200, dur: 0.05, gain: 0.026 * g, dest: d });
-    },
+    play: (c, t, d, g) => iceShatter(c, t, d, g, 0.45),
   },
   'hit:star': {
     cd: 0.09,
     pri: 1,
     play: (c, t, d, g) => {
-      tone(c, t, { freq: 2100, dur: 0.045, type: 'square', gain: 0.038 * g, dest: d, filter: 4200 });
-      noise(c, t, { type: 'highpass', freq: 4200, dur: 0.07, gain: 0.075 * g, dest: d });
-      tone(c, t, { freq: 1200, end: 2500, dur: 0.09, type: 'sine', gain: 0.024 * g, dest: d });
+      furyZap(c, t, d, g, 0.55);
+      noise(c, t, { type: 'bandpass', freq: 1900, q: 1.4, dur: 0.09, gain: 0.05 * g, dest: d });
     },
   },
-  // 가시 관통 타격 — 우지직, 다다닥 (여러 마리 동시 관통)
+  // 본 스피어 관통 — 뼈가 꿰뚫는 소리
   'hit:spike': {
     cd: 0.07,
     pri: 1,
-    play: (c, t, d, g) => {
-      tone(c, t, { freq: 125, end: 58, dur: 0.15, type: 'sine', gain: 0.06 * g, dest: d });
-      for (let i = 0; i < 4; i += 1) {
-        noise(c, t + i * 0.035, {
-          type: 'highpass',
-          freq: 2500 + i * 750,
-          dur: 0.038,
-          gain: (0.058 - i * 0.009) * g,
-          dest: d,
-        });
-        tone(c, t + i * 0.035, {
-          freq: 1450 + i * 240,
-          end: 680,
-          dur: 0.042,
-          type: 'square',
-          gain: 0.017 * g,
-          dest: d,
-          filter: 4300,
-        });
-      }
-    },
+    play: (c, t, d, g) => bonePierce(c, t, d, g, true),
+  },
+  'hit:bone': {
+    cd: 0.07,
+    pri: 1,
+    play: (c, t, d, g) => bonePierce(c, t, d, g, true),
+  },
+  // 헬카우 젖소 울음(등장·피격)
+  moo: {
+    cd: 1.6,
+    pri: 1,
+    play: (c, t, d, g) => cowMoo(c, t, d, g),
   },
   kill: {
     cd: 0.06,
     pri: 1,
     play: (c, t, d, g) => {
-      tone(c, t, { freq: 700, end: 1180, dur: 0.09, type: 'triangle', gain: 0.085 * g, dest: d });
-      pluck(c, d, t + 0.025, 88, 0.2, 0.035 * g);
-      noise(c, t, { type: 'highpass', freq: 3200, dur: 0.03, gain: 0.014 * g, dest: d });
+      // 묵직하게 쓰러지는 소리 + 낮은 단음
+      tone(c, t, { freq: 210, end: 70, dur: 0.14, type: 'triangle', gain: 0.075 * g, dest: d, filter: 1100 });
+      noise(c, t, { type: 'lowpass', freq: 900, freqEnd: 220, dur: 0.16, gain: 0.05 * g, dest: d });
+      tone(c, t + 0.02, { freq: mtof(38), dur: 0.22, type: 'sine', gain: 0.03 * g, dest: d });
     },
   },
 };

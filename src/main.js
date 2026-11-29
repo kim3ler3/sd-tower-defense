@@ -74,7 +74,7 @@ function heroTrait(d) {
   if (d.attack === 'frozenorb') return `빙결 ${Math.round(d.levels[2].slow * 100)}%`;
   if (d.attack === 'whirlwind') return '360° 광역';
   if (d.attack === 'hammer') return `나선 망치 ${d.evolve.tiers[0].hammers}개`;
-  if (d.attack === 'bonespear') return `일자 관통 ${d.evolve.tiers[0].lines}줄`;
+  if (d.attack === 'bonespear') return `부채꼴 관통 ${d.evolve.tiers[0].lines}줄`;
   if (d.attack === 'tyrael') return '오브+멀티샷';
   return '단일';
 }
@@ -123,12 +123,12 @@ const codexHTML = () => `
   ${dexRows(HERO_ORDER, 'hero')}
   <div class="section-title">악마 · 젖소 ${ENEMY_ORDER.length}종</div>
   ${dexRows(ENEMY_ORDER, 'enemy')}
-  <div class="section-title">ACT별 구성 (30웨이브)</div>
+  <div class="section-title">ACT별 구성 (20웨이브)</div>
   ${STAGES.map(
     (s) => `<div class="info-card">
       <b>${s.act} ${s.name}</b>
       <p>일반·정예 — ${ACT_POOLS[s.id].map((t) => ENEMIES[t].name).join(' · ')}</p>
-      <p>10웨이브 <b>${ACT_ELITES[s.id][0].name}</b> · 20웨이브 <b>${ACT_ELITES[s.id][1].name}</b> · 30웨이브 <b class="boss-name">${actBossLine(s.id)}</b></p>
+      <p>10웨이브 <b>${ACT_ELITES[s.id][0].name}</b> · 20웨이브 <b class="boss-name">${actBossLine(s.id)}</b></p>
       <p class="dim">배치 슬롯 ${SLOT_COUNT}개 · 시작 골드 ${s.startGold}G · 기본 클리어 +${s.reward} 금전(노말)</p>
     </div>`
   ).join('')}
@@ -138,9 +138,8 @@ const codexHTML = () => `
     <div class="scale-row"><span>1 ~ 10</span><span>×1.00</span><span>×1.00</span></div>
     <div class="scale-row"><span>11</span><span>×1.10</span><span>×1.012</span></div>
     <div class="scale-row"><span>20</span><span>×2.00</span><span>×1.12</span></div>
-    <div class="scale-row"><span>30</span><span>×3.00</span><span>×1.24</span></div>
   </div>
-  <p class="tip small">11웨이브부터 웨이브마다 <b>체력 +10%</b> · <b>이동속도 +1.2%</b>씩 올라요(30웨이브 = 체력 3.0배, 이속 1.24배). ACT가 깊을수록 악마 기본 체력도 함께 올라요.</p>
+  <p class="tip small">11웨이브부터 웨이브마다 <b>체력 +10%</b> · <b>이동속도 +1.2%</b>씩 올라요(20웨이브 = 체력 2.0배, 이속 1.12배). ACT가 깊을수록 악마 기본 체력도 함께 올라요.</p>
   <div class="section-title">난이도 (이지 / 노말 / 하드)</div>
   ${DIFFICULTIES.map(
     (d) => `<div class="info-card diff-${d.id}"><b>${d.name} <small>${d.tag}</small></b><p>${d.effect} · ${d.money}</p><p class="dim">클리어 금전 — ACT I +${d.rewards[1]} / II +${d.rewards[2]} / III +${d.rewards[3]} / IV +${d.rewards[4]} / V +${d.rewards[5]}</p></div>`
@@ -149,7 +148,7 @@ const codexHTML = () => `
   <div class="info-card">
     <p><b>① 인접 시너지 오라</b> — ${SYNERGY_RANGE}px 안에 영웅을 나란히 두면 보너스가 켜져요(연결선·타워 시트 뱃지 표시).</p>
     ${SYNERGIES.map((r) => `<p class="dim">· <b>${r.name}</b> — ${r.desc}</p>`).join('')}
-    <p><b>② 조기 소환 + 골드 이자</b> — 다음 웨이브를 일찍 부르면 남은 준비 시간만큼 보너스 골드. 웨이브를 클리어할 때마다 보유 골드 100G당 +5G(최대 +25G) 이자를 받아요.</p>
+    <p><b>② 조기 소환 + 골드 이자</b> — 다음 웨이브를 일찍 부르면 남은 준비 시간만큼 보너스 골드. 웨이브를 클리어할 때마다 보유 골드 100G당 +2.5G(최대 +12G) 이자를 받아요.</p>
     <p><b>③ 면역·저항 속성</b> — 물리(방어력)·마법·빙결·원거리·둔화 저항이 악마마다 달라요. 체력바 옆 작은 속성 아이콘으로 확인하고, 저항이 낮은 피해로 공략하세요.</p>
     <p><b>④ 영웅 이동 50G</b> — 타워 시트의 <b>이동 50G</b>를 누르면 옮길 빈 슬롯이 빛나요. 탭하면 레벨·진화·킬 수를 그대로 유지한 채 자리를 옮겨요.</p>
   </div>
@@ -160,7 +159,7 @@ const codexHTML = () => `
     <p>단계별 시작 배율 — ${HELLCOW.map((h) => `${h.level}단계 ×${h.ratio}`).join(' → ')} · 10웨이브마다 다시 <b>×1.3</b></p>
     <p class="dim">모든 맵·모드 시작 골드 <b>${HELLCOW_START_GOLD}G</b> 고정.</p>
   </div>
-  <div class="tip">상성 팁 — <b>스켈레톤</b>은 물리 피해를 55% 줄여요. <b>소서리스 · 팔라딘 · 네크로맨서 · 티리얼</b>의 마법 피해가 답! 보스 오라는 주변 악마를 치유하거나 가속하니 오라 범위째로 쓸어버리세요. 30웨이브 대장 보스 전에 진화·영구 강화를 끝내 두세요.</div>`;
+  <div class="tip">상성 팁 — <b>스켈레톤</b>은 물리 피해를 55% 줄여요. <b>소서리스 · 팔라딘 · 네크로맨서 · 티리얼</b>의 마법 피해가 답! 보스 오라는 주변 악마를 치유하거나 가속하니 오라 범위째로 쓸어버리세요. 20웨이브 대장 보스 전에 진화·영구 강화를 끝내 두세요.</div>`;
 
 // 계정·영구 금전은 화면을 그리기 전에 복원한다(새로고침해도 로그인·금전 유지).
 account.init();
@@ -196,7 +195,7 @@ app.innerHTML = `
       </div>
       <div class="home-note">
         <b>뽑기·랜덤 없음</b> | 배치와 타이밍, 피해 속성 상성으로만 승부해요<br>
-        v2.2 | ACT I~V × 웨이브 30 · 슬롯 ${SLOT_COUNT}개 · 시작 300G · 헬카우 젖소 무리·카우 킹 · 영구강화 10강·5돌파
+        v2.3 | ACT I~V × 웨이브 20 · 슬롯 ${SLOT_COUNT}개 · 시작 300G · 헬카우 젖소 무리·카우 킹 · 영구강화 50금전·10강·5돌파
       </div>
     </div>
   </section>
@@ -337,11 +336,11 @@ app.innerHTML = `
       <div class="howto-step"><div class="num">3</div><div><b>영웅을 탭해 강화 · 진화</b><p>최대 3레벨까지 강화되고, 3레벨을 찍으면 <b>진화</b>할 수 있어요. 진화하면 고유 스킬이 열리고(아마존 → 라이트닝 퓨리 강화, 소서리스 → 프로즌 오브 + 블리자드, 티리얼 → 4스킬 동시 등), 그 뒤에도 <b>진화 Lv.1 → Lv.2 → Lv.3(MAX)</b>까지 3단계 더 강화돼요. 진화한 영웅은 몸 주위에 <b>금빛 후광·회전 룬 고리·반짝이는 입자</b>가 돌아 한눈에 구분되고, 단계가 오를수록 더 화려해져요. 판매하면 투자한 골드의 70%를 돌려받아요.</p></div></div>
       <div class="howto-step"><div class="num">4</div><div><b>다음 웨이브를 미리 보고 일찍 불러요</b><p>오른쪽 버튼으로 다음 웨이브를 앞당기면, 남은 준비 시간만큼 보너스 골드를 받아요.</p></div></div>
       <div class="howto-step"><div class="num">5</div><div><b>스킬은 타이밍이 전부</b><p><b>유성우</b>는 위치를 지정해 광역 피해, <b>빙결</b>은 모든 악마를 3.5초 얼려요. 쿨타임을 확인하세요.</p></div></div>
-      <div class="howto-step"><div class="num">6</div><div><b>ACT I ~ ACT V, 각 30웨이브</b><p>30웨이브 피날레 대장 보스 — ACT I <b>안다리엘</b> → ACT II <b>듀리엘</b> → ACT III <b>메피스토</b> → ACT IV <b>디아블로</b> → ACT V <b>바알</b>. 10·20웨이브에는 해당 ACT의 <b>정예 보스</b>가 나와요. 시작 골드는 모든 맵·모드 <b>300G 고정</b>이라 첫 웨이브부터 티리얼(300G) 또는 기본 영웅 3기(90G×3)를 고를 수 있어요. 노말 클리어 <b>+10 / +20 / +30 / +40 / +50 금전</b>.</p></div></div>
+      <div class="howto-step"><div class="num">6</div><div><b>ACT I ~ ACT V, 각 20웨이브</b><p>20웨이브 피날레 대장 보스 — ACT I <b>안다리엘</b> → ACT II <b>듀리엘</b> → ACT III <b>메피스토</b> → ACT IV <b>디아블로</b> → ACT V <b>바알</b>. 10웨이브에는 해당 ACT의 <b>정예 보스</b>가 나와요. 시작 골드는 모든 맵·모드 <b>300G 고정</b>이라 첫 웨이브부터 티리얼(300G) 또는 기본 영웅 3기(90G×3)를 고를 수 있어요. 전투에서 버는 골드는 v2.2의 <b>절반</b>이에요. 노말 클리어 <b>+10 / +20 / +30 / +40 / +50 금전</b>.</p></div></div>
       <div class="howto-step"><div class="num">7</div><div><b>난이도를 골라 도전해요</b><p>ACT를 고르면 <b>이지(체력 ×0.75) / 노말(×1.0) / 하드(×1.55)</b>를 선택해요. 클리어 금전은 이지 ×1, 노말 기본, 하드 ×1.5(<b>+15/+30/+45/+60/+75</b>)로 화면에 표시돼요.</p></div></div>
       <div class="howto-step"><div class="num">8</div><div><b>헬카우 모드 — 생명 30 · 무제한 웨이브</b><p>홈의 <b>헬카우 모드</b>는 <b>생명 30</b>으로 시작해 웨이브가 <b>끝없이(1, 2, 3…)</b> 이어져요. 웨이브마다 <b>지옥 젖소·광란 젖소·새끼 젖소</b> 떼가 몰려오고 6웨이브부터 정예 <b>광폭 젖소</b>가 섞이며, 10웨이브마다 <b>카우 킹 (The Cow King)</b>이 등장해요. 그 10단위 구간을 넘길 때마다 <b>외부 금전 +1</b>이 즉시 쌓여요. 생명이 0이 되면 끝나고 최고 도달 웨이브가 기록돼요. 단계마다 앞 단계보다 정확히 <b>1.3배</b> 강하고(×1.0 → ×1.3 → ×1.69 → ×2.197 → ×2.8561), 웨이브가 10단 넘어갈 때마다 다시 <b>1.3배</b>씩 강해져요.</p></div></div>
-      <div class="howto-step"><div class="num">9</div><div><b>영구 강화 10강 · 5돌파 · 운영자 코드</b><p>홈의 <b>영구 강화</b>에서 6영웅을 각각 <b>고정 30 금전</b>으로 강화하면 기본 공격력이 <b>+10%씩 영구히</b> 올라요(1강 110%, 2강 120%…). <b>최대 10강(+100%)</b>까지 되고, 10강을 찍으면 버튼이 <b>돌파 (+20%)</b>로 바뀌어요. 돌파 1회에는 <b>1,000금전 + 영혼의 정수 1개</b>가 들고, <b>최대 5돌파</b>까지 올려 <b>총 +200%(공격력 3배)</b>가 돼요. <b>영혼의 정수</b>는 <b>ACT I~V 어려움(하드)을 처음 클리어할 때마다 1개</b>(ACT별 1회, 최대 5개) 받아요. 영구 강화 화면의 <b>운영자 코드</b> 입력창에 코드를 넣고 적용을 누르면 <b>영구강화 금전 +1,000</b>이 누적 지급돼요(넣는 만큼 계속).</p></div></div>
-      <div class="tip"><b>운빨 0%</b> — 뽑기, 치명타 확률, 랜덤 드롭이 없어요. 모든 피해량과 악마 구성이 고정이라, 배치와 업그레이드 순서, 스킬 타이밍만으로 승부가 갈려요. <b>추가 전략</b> — 인접 시너지 오라 · 조기 소환 보너스와 골드 이자(100G당 +5G, 최대 +25G) · 물리/마법/빙결 저항 · 영웅 이동 50G. <b>웨이브 스케일링</b> — 1~10웨이브는 ×1.0, 11웨이브부터 웨이브마다 체력 +10%·이동속도 +1.2%(30웨이브 = 체력 ×3.0, 이속 ×1.24). 배속 버튼은 1x → 2x → 3x → 4x로 돌아가요.</div>
+      <div class="howto-step"><div class="num">9</div><div><b>영구 강화 10강 · 5돌파 · 운영자 코드</b><p>홈의 <b>영구 강화</b>에서 6영웅을 각각 <b>고정 50 금전</b>으로 강화하면 기본 공격력이 <b>+10%씩 영구히</b> 올라요(1강 110%, 2강 120%…). <b>최대 10강(+100%)</b>까지 되고, 10강을 찍으면 버튼이 <b>돌파 (+20%)</b>로 바뀌어요. 돌파 1회에는 <b>1,000금전 + 영혼의 정수 1개</b>가 들고, <b>최대 5돌파</b>까지 올려 <b>총 +200%(공격력 3배)</b>가 돼요. <b>영혼의 정수</b>는 <b>ACT I~V 어려움(하드)을 처음 클리어할 때마다 1개</b>(ACT별 1회, 최대 5개) 받아요. 영구 강화 화면의 <b>운영자 코드</b> 입력창에 코드를 넣고 적용을 누르면 <b>영구강화 금전 +1,000</b>이 누적 지급돼요(넣는 만큼 계속).</p></div></div>
+      <div class="tip"><b>운빨 0%</b> — 뽑기, 치명타 확률, 랜덤 드롭이 없어요. 모든 피해량과 악마 구성이 고정이라, 배치와 업그레이드 순서, 스킬 타이밍만으로 승부가 갈려요. <b>추가 전략</b> — 인접 시너지 오라 · 조기 소환 보너스와 골드 이자(100G당 +2.5G, 최대 +12G) · 물리/마법/빙결 저항 · 영웅 이동 50G. <b>웨이브 스케일링</b> — 1~10웨이브는 ×1.0, 11웨이브부터 웨이브마다 체력 +10%·이동속도 +1.2%(20웨이브 = 체력 ×2.0, 이속 ×1.12). 배속 버튼은 1x → 2x → 3x → 4x로 돌아가요.</div>
     </div>
   </section>
 
@@ -505,7 +504,7 @@ STAGES.forEach((stage, i) => {
       <div class="stage-top"><span class="stage-no">${stage.act}</span><span class="diff">${I.diff((stage.difficulty.match(/★/g) || []).length)}</span></div>
       <h3>${stage.name}</h3>
       <p>${stage.pathName}, ${stage.tagline}</p>
-      <span class="stage-go">30웨이브 · 보스 ${ENEMIES[ACT_BOSSES[stage.id]].name} · 도전하기</span>
+      <span class="stage-go">20웨이브 · 보스 ${ENEMIES[ACT_BOSSES[stage.id]].name} · 도전하기</span>
     </div>`;
   card.addEventListener('click', () => openDifficulty(i));
   stageList.appendChild(card);
@@ -553,7 +552,7 @@ function openDifficulty(i) {
   const stage = STAGES[i];
   document.getElementById('diff-act').textContent = stage.act;
   document.getElementById('diff-name').textContent = stage.name;
-  document.getElementById('diff-sub').textContent = `${stage.pathName} · 30웨이브 · 최종 보스 ${ENEMIES[ACT_BOSSES[stage.id]].name}`;
+  document.getElementById('diff-sub').textContent = `${stage.pathName} · 20웨이브 · 최종 보스 ${ENEMIES[ACT_BOSSES[stage.id]].name}`;
   document.getElementById('diff-foot').innerHTML = `시작 골드 <b>${stage.startGold}G</b> — 첫 웨이브부터 <b>티리얼(300G)</b> 또는 <b>기본 영웅 3기(90G×3)</b> 중 선택!`;
   diffList.innerHTML = DIFFICULTIES.map(
     (d) => `
@@ -967,7 +966,7 @@ function syncSheets() {
     sheetCache.range = rangeTxt;
   }
   let trait;
-  if (attack === 'bonespear') trait = `관통 ${lines}줄`;
+  if (attack === 'bonespear') trait = `${lines > 1 ? '부채꼴' : '일자'} 관통 ${lines}줄`;
   else if (attack === 'frozenorb') trait = `둔화 ${Math.round(st.slow * 100)}%`;
   else if (attack === 'frozenorbBlizzard') trait = `둔화 ${Math.round(st.slow * 100)}% + 블리자드`;
   else if (attack === 'whirlwind') trait = '360° 광역';

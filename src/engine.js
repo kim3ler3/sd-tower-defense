@@ -1,4 +1,4 @@
-import { FIELD, HEROES, ENEMIES, SKILLS, BOSS_TYPES, waveHpMul, waveSpeedMul, SYNERGIES, SYNERGY_RANGE, WORLD_SCALE, HELLCOW_CLEAR_GOLD, HELLCOW_BOSS_EVERY, SLOT_TOUCH_RADIUS } from './data.js';
+import { FIELD, HEROES, ENEMIES, SKILLS, BOSS_TYPES, waveHpMul, waveSpeedMul, SYNERGIES, SYNERGY_RANGE, WORLD_SCALE, HELLCOW_CLEAR_GOLD, HELLCOW_BOSS_EVERY, HELLCOW_MOB_TYPES, SLOT_TOUCH_RADIUS } from './data.js';
 import { sfx } from './audio.js';
 
 let uid = 1;
@@ -40,10 +40,13 @@ const PROJ_SPEED = { arrow: 540 * WORLD_SCALE, javelin: 620 * WORLD_SCALE, orb: 
 // 영웅 재배치 비용
 const MOVE_COST = 50;
 // 웨이브 클리어 이자: 보유 100G당 +5G (최대 +25G)
+// v2.3: 인게임 획득 골드 50% 감소 — 이자도 100G당 +2.5G(최대 +12G)로 절반 수준.
 export const INTEREST_UNIT = 100;
 export const INTEREST_RATE = 5;
 export const INTEREST_CAP = 25;
-export const interestOf = (gold) => Math.min(INTEREST_CAP, Math.floor(Math.max(0, gold) / INTEREST_UNIT) * INTEREST_RATE);
+// v2.3: 전투에서 벌어들이는 골드(처치·클리어·조기 소환·이자)에 똑같이 곱하는 배율.
+export const GOLD_GAIN_SCALE = 0.5;
+export const interestOf = (gold) => Math.floor(Math.min(INTEREST_CAP, Math.floor(Math.max(0, gold) / INTEREST_UNIT) * INTEREST_RATE) * GOLD_GAIN_SCALE);
 
 // 시너지 배율을 한 번에 적용한다(기본 공격력·스킬 피해 수치를 모두 같은 비율로).
 const DMG_KEYS = ['dmg', 'shardDmg', 'furDmg', 'hammerDmg', 'blizzDmg', 'spearDmg'];
@@ -161,8 +164,8 @@ export class Game {
 
   rushBonus() {
     if (this.finished || this.waveIndex >= this.waveTotal) return 0;
-    let bonus = Math.ceil(Math.max(0, this.nextTimer) * 4);
-    if (this.enemies.length === 0) bonus = Math.min(bonus, this.waveIndex === 0 ? 0 : 16);
+    let bonus = Math.ceil(Math.max(0, this.nextTimer) * 4 * GOLD_GAIN_SCALE);
+    if (this.enemies.length === 0) bonus = Math.min(bonus, this.waveIndex === 0 ? 0 : 8);
     return bonus;
   }
 
@@ -278,11 +281,12 @@ export class Game {
 
   }
 
-  // 웨이브 클리어 정산 — 클리어 골드 + 보유 골드 이자(+5G/100G, 최대 +25G) + 헬카우 구간 돌파 금전
+  // 웨이브 클리어 정산 — 클리어 골드 + 보유 골드 이자(100G당 +2.5G, 최대 +12G) + 헬카우 구간 돌파 금전
   clearWave() {
     const n = this.waveIndex;
     this.bestWave = Math.max(this.bestWave, n);
-    const bonus = Math.min(200, 30 + n * 5);
+    // v2.3: 기본 클리어 보상도 50% 수준(예전 30+n·5 최대 200 → 15+n·2.5 최대 100)
+    const bonus = Math.round(Math.min(200, 30 + n * 5) * GOLD_GAIN_SCALE);
     this.gold += bonus;
     this.stats.earned += bonus;
     const interest = interestOf(this.gold);
@@ -317,6 +321,8 @@ export class Game {
 
   spawnEnemy(type, laneIdx, waveNo = Math.max(1, this.waveIndex), opts = {}) {
     const d = ENEMIES[type];
+    // v2.3: 헬카우 젖소가 등장할 때 낮은 울음소리(스로틀은 audio 쪽 cd가 맡는다)
+    if (HELLCOW_MOB_TYPES.includes(type)) sfx('moo');
     const eliteMul = opts.hpMul || 1;
     const hp = Math.round(d.hp * this.stage.hpMul * this.waveHpMulOf(waveNo) * eliteMul);
     const lane = this.lanes[laneIdx] || this.lanes[0];
@@ -490,6 +496,7 @@ export class Game {
       st,
       shots,
       lines,
+      fan: st.fan || 0,
       evolved,
       dmgMul: mul,
       evoLevel: evolved ? tw.evoLevel || 1 : 0,
@@ -689,7 +696,7 @@ export class Game {
       sprite: 'javelin',
     });
     this.burst(sx, sy, '#c8e8ff', 6, 70);
-    sfx('fire:star');
+    sfx('fire:fury');
   }
 
   chainLightning(x, y, firstHit, st, def) {
@@ -793,7 +800,7 @@ export class Game {
       });
     }
     this.burst(tw.x, tw.y - 16, '#ffe9a8', 6, 70);
-    sfx('fire:star');
+    sfx('fire:tyrael');
   }
 
   // ---------- 소서리스: 프로즌 오브 (전진하며 사방 파편) ----------
@@ -937,8 +944,8 @@ export class Game {
       dark: def.accent,
     });
     this.rings.push({ x: tw.x, y: tw.y - 4, r: 10, maxR: st.range + 8, life: 0.3, maxLife: 0.3, color: '#e8975c', width: 3 });
-    if (hits > 0) sfx('hit:spike');
-    else sfx('fire:bomb');
+    if (hits > 0) sfx('hit:whirl');
+    else sfx('fire:whirl');
   }
 
   // ---------- 팔라딘: 블레시드 해머 (나선 회전 망치) ----------
@@ -965,7 +972,7 @@ export class Game {
       });
     }
     this.burst(tw.x, tw.y - 16, '#ffe9a8', 7, 70);
-    sfx('fire:star');
+    sfx('fire:hammer');
   }
 
   updateHammers(dt) {
@@ -986,6 +993,8 @@ export class Game {
           h.hitIds.add(e.id);
           this.damageEnemy(e, h.dmg, true);
           this.burst(e.x, e.y, '#ffe9a8', 6, 100);
+          // v2.3: 적중 시 황금빛 폭발 파동
+          this.rings.push({ x: e.x, y: e.y, r: 3, maxR: 28, life: 0.24, maxLife: 0.24, color: '#ffe9a8', width: 3 });
         }
       }
       if (h.life > 0) keep.push(h);
@@ -993,20 +1002,30 @@ export class Game {
     this.hammers = keep;
   }
 
-  // ---------- 네크로맨서: 본 스피어 (일직선 관통) ----------
+  // ---------- 네크로맨서: 본 스피어 (일직선 관통 / 진화하면 3줄 부채꼴) ----------
   fireBoneSpear(tw, st, target) {
     const def = HEROES[tw.type];
-    const angle = Math.atan2(target.y - tw.y, target.x - tw.x);
+    const base = Math.atan2(target.y - tw.y, target.x - tw.x);
+    const lines = Math.max(1, st.lines || 1);
+    const fan = st.fan || 0; // 줄 사이 각도 간격(rad) — 0.18이면 ±10° 부채꼴
+    const width = st.width || 20;
+    let anyHit = false;
+    for (let i = 0; i < lines; i += 1) {
+      const angle = base + (lines === 1 ? 0 : (i - (lines - 1) / 2) * fan);
+      const hit = this.boneSpearLine(tw, st, angle, width, i, def);
+      anyHit = anyHit || hit;
+    }
+    if (anyHit) sfx('hit:bone');
+    else sfx('fire:bone');
+  }
+
+  // 뼈 창 한 줄기 — 그 각도로 뻗어 있는 적을 한 번에 관통한다.
+  boneSpearLine(tw, st, angle, width, index, def) {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const len = st.range;
     const ox = tw.x;
     const oy = tw.y - 2;
-    const lines = st.lines || 1;
-    const width = st.width || 20;
-    const offsets = [];
-    for (let i = 0; i < lines; i += 1) offsets.push((i - (lines - 1) / 2) * (st.spread || 0));
-
     let hitCount = 0;
     for (const e of [...this.enemies]) {
       if (e.dead) continue;
@@ -1015,48 +1034,27 @@ export class Game {
       const along = dx * cos + dy * sin;
       if (along < -4 || along > len + e.r) continue;
       const perp = Math.abs(-dx * sin + dy * cos);
-      let inside = false;
-      for (const off of offsets) {
-        if (Math.abs(perp - Math.abs(off)) <= width * 0.5 + e.r * 0.7) {
-          inside = true;
-          break;
-        }
-      }
-      if (!inside) continue;
+      if (perp > width * 0.5 + e.r * 0.7) continue;
       hitCount += 1;
       this.damageEnemy(e, st.dmg, true);
       this.burst(e.x, e.y, '#9cf3d0', 5, 80);
     }
-    if (hitCount > 0) sfx('hit:spike');
-    else sfx('fire:spike');
 
     this.lances.push({
       x: ox,
       y: oy,
       angle,
       len,
-      offsets,
+      offsets: [0],
       width,
       color: def.color,
       dark: def.accent,
       life: 0.5,
       maxLife: 0.5,
-      seed: tw.slot * 13 + 5,
+      seed: tw.slot * 13 + 5 + index * 7,
     });
-    for (const off of offsets) {
-      const px = Math.cos(angle + Math.PI / 2) * off;
-      const py = Math.sin(angle + Math.PI / 2) * off;
-      this.beams.push({
-        x1: ox + px + cos * 12,
-        y1: oy + py + sin * 12,
-        x2: ox + px + cos * len,
-        y2: oy + py + sin * len,
-        life: 0.24,
-        maxLife: 0.24,
-        color: '150,240,200',
-      });
-    }
     this.burst(ox + cos * 14, oy + sin * 14, def.color, 6, 90);
+    return hitCount > 0;
   }
 
   updateProjectiles(dt) {
@@ -1139,7 +1137,7 @@ export class Game {
         this.damageEnemy(near, p.dmg * 0.45, true);
       }
       this.burst(e.x, e.y, '#d8f2ff', 6, 120);
-      sfx('hit:star');
+      sfx('hit:fury');
       return;
     }
     this.burst(e.x, e.y, p.color, 4, 80);
@@ -1164,7 +1162,7 @@ export class Game {
       this.rings.push({ x: p.tx, y: p.ty, r: 4, maxR: 34, life: 0.3, maxLife: 0.3, color: '#a9d8ff', width: 4 });
       this.furyStorm(p);
       this.chainLightning(p.tx, p.ty, tgt, p, def);
-      sfx('hit:star');
+      sfx('hit:fury');
       this.shake = Math.max(this.shake, 2.5);
       return;
     }
@@ -1604,6 +1602,8 @@ export class Game {
       this.applySlow(e, 0.85, dur);
     }
     this.frostFlash = 1;
+    // v2.3: 서리 결정 폭발 이펙트(렌더에서 충격파·결정 파편으로 그린다)
+    this.effects.push({ kind: 'freeze', x: FIELD.w / 2, y: FIELD.h / 2, t: 0, life: 0.9 });
     this.rings.push({ x: FIELD.w / 2, y: FIELD.h / 2, r: 10, maxR: 520, life: 0.8, maxLife: 0.8, color: '#a9dcff', width: 8 });
     this.burst(FIELD.w / 2, FIELD.h / 2, '#bfe9ff', 26, 260);
     this.toast('빙결! 모든 악마 얼음', '#5fa8d0');
