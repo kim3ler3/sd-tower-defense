@@ -1,4 +1,4 @@
-// 헬카우 1단계 웨이브 1 실제 젖소 체력 확인 (10% 하향 검증)
+// 헬카우 1단계 웨이브 1 실제 젖소 체력 확인 (1~5단계 20% 추가 하향 검증)
 // 로컬 dist를 실제 Chromium으로 열고, SDTD_URL을 주면 라이브를 확인한다.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -58,31 +58,42 @@ const info = await page.evaluate(() => {
   g.spawnEnemy('cow', 0, 1);
   const spawned = g.enemies.find((e) => e.type === 'cow');
   const steps = S.hellcow.map((h) => h.hpMul);
+  // ACT V 일반 웨이브의 cow 체력이 영향받지 않았는지 (ACT 단계 배율과 무관)
+  const actV = S.stages ? S.stages.find((s) => s.id === 5 || s.act === 5) : null;
+  const actCow = actV ? Math.round(S.enemies.cow.hp * actV.hpMul) : null;
   return {
     base,
     stage: { name: g.stage.name, hpMul: g.stage.hpMul, waveMul1: g.waveHpMulOf(1), bossType: g.stage.bossType },
     wave1: rows.map((r) => `${r.type}×${r.n} base ${r.base} ×${r.hpMul} ×${r.waveMul} ×${r.elite} = ${r.hp}HP`),
     spawnedCow: spawned ? { type: spawned.type, hp: spawned.hp, maxHp: spawned.maxHp } : null,
     steps,
+    actV: actV ? { name: actV.name, hpMul: actV.hpMul, cowHp: actCow } : null,
   };
 });
 console.log(`[${TAG}] ${URL}`);
 console.log(JSON.stringify(info, null, 2));
-const prev = { cow: 870, cowFast: 420, cowHorde: 290, cowChamp: 2100, cowKing: 3400 };
 let bad = 0;
-for (const [t, v] of Object.entries(prev)) {
-  const want = Math.round(v * 0.9);
+// 기본 체력표는 그대로, 헬카우 1단계 실효 체력은 ×0.8
+const baseWant = { cow: 783, cowFast: 378, cowHorde: 261, cowChamp: 1890, cowKing: 3060 };
+for (const [t, want] of Object.entries(baseWant)) {
   const got = info.base[t];
   const ok = got === want;
   if (!ok) bad += 1;
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${t} 기준 체력 ${v} → ${want} (10% 감소), 실제 ${got}`);
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${t} 기본 체력 ${want} 유지, 실제 ${got} → 헬카우 1단계 ${Math.round(want * 0.8)}HP`);
 }
-const okSpawn = info.spawnedCow && info.spawnedCow.hp === 783;
+const wantEff = { cow: 626, cowFast: 302, cowHorde: 209, cowChamp: 1512, cowKing: 2448 };
+for (const [t, want] of Object.entries(wantEff)) {
+  const got = Math.round(info.base[t] * info.stage.hpMul);
+  const ok = got === want;
+  if (!ok) bad += 1;
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${t} 헬카우 1단계 실효 체력 ${want} (기본의 80%), 실제 ${got}`);
+}
+const okSpawn = info.spawnedCow && info.spawnedCow.hp === 626;
 if (!okSpawn) bad += 1;
-console.log(`${okSpawn ? 'PASS' : 'FAIL'} 헬카우 1단계 웨이브1 스폰 젖소 체력 783 (870의 90%) — 실제 ${info.spawnedCow ? info.spawnedCow.hp : 'none'}`);
-const stepsOk = JSON.stringify(info.steps) === JSON.stringify([1, 1.3, 1.69, 2.197, 2.8561]);
+console.log(`${okSpawn ? 'PASS' : 'FAIL'} 헬카우 1단계 웨이브1 스폰 젖소 체력 626/626 (783의 80%) — 실제 ${info.spawnedCow ? `${info.spawnedCow.hp}/${info.spawnedCow.maxHp}` : 'none'}`);
+const stepsOk = JSON.stringify(info.steps) === JSON.stringify([0.8, 1.04, 1.352, 1.7576, 2.28488]);
 if (!stepsOk) bad += 1;
-console.log(`${stepsOk ? 'PASS' : 'FAIL'} 1~5단계 1.3배 단계 비율 유지 — ${JSON.stringify(info.steps)}`);
+console.log(`${stepsOk ? 'PASS' : 'FAIL'} 1~5단계 배율 [0.8, 1.04, 1.352, 1.7576, 2.28488] (1단계 대비 1.3배 유지) — ${JSON.stringify(info.steps)}`);
 await browser.close();
 server.close();
 if (bad) process.exitCode = 1;

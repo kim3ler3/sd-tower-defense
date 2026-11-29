@@ -769,9 +769,11 @@ export function withDifficulty(stage, diffId) {
 // v2.1: 생명 30 · 웨이브 무제한(Endless). 1, 2, 3… 끝없이 이어지고,
 // 10웨이브마다(10·20·30·40…) 지옥소 대왕이 등장하며 그 10단위 구간을 넘길 때마다
 // 외부 금전 +1이 즉시 누적 지급된다. 생명이 0이 되면 패배(최고 도달 웨이브 기록).
-// 단계 시작 배율은 1.0 → 1.3 → 1.69 → 2.197 → 2.8561, 10웨이브마다 ×1.3씩 더 강해진다.
+// 단계 시작 배율은 0.8 → 1.04 → 1.352 → 1.7576 → 2.28488, 10웨이브마다 ×1.3씩 더 강해진다.
 export const HELLCOW_RATIO = 1.3;
-export const HELLCOW_STEPS = [1, 1.3, 1.69, 2.197, 2.8561];
+// v2.3.1: 1~5단계 전 젖소 체력 20% 추가 하향(1단계 대비 1.3배 단계 비율은 그대로 유지).
+// ACT V 일반 웨이브의 cow 체력은 이 배율과 무관하므로 영향받지 않는다.
+export const HELLCOW_STEPS = [0.8, 1.04, 1.352, 1.7576, 2.28488];
 export const HELLCOW_CLEAR_GOLD = 1;
 export const HELLCOW_START_GOLD = 300;
 export const HELLCOW_LIVES = 30;
