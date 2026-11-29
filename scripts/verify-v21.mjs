@@ -639,6 +639,30 @@ check('헬카우 결과: 최고 웨이브·외부 금전 표시', hellResult.dif
 check('헬카우 결과 문구에 웨이브 도달 표시', /\d+웨이브까지 버텼어요/.test(hellResult.desc), hellResult.desc);
 await shot('14-hell-result');
 
+// ---------------- 10-b) ACT 승리 결과(기존 흐름 유지) ----------------
+const actWin = await page.evaluate(async () => {
+  const S = window.__sdtd;
+  S.startStage(0, 'normal');
+  const g = S.game;
+  g.paused = true;
+  g.waveIndex = g.waves.length;
+  g.pendingSpawns = [];
+  g.enemies = [];
+  g.spawnsDone = true;
+  g.gold = 500;
+  g.step(1 / 60);
+  await new Promise((r) => setTimeout(r, 1100));
+  return {
+    open: document.getElementById('overlay-result').classList.contains('open'),
+    title: document.getElementById('result-title').textContent,
+    diff: document.getElementById('result-diff').innerText.replace(/\s+/g, ' '),
+    stars: document.querySelectorAll('#result-stars .star-ico').length,
+    livesLabel: document.getElementById('rs-lives-label').textContent,
+  };
+});
+check('ACT I 승리 결과창(30웨이브 클리어)', actWin.open && actWin.title.includes('승리'), `${actWin.title} / ${actWin.diff}`);
+check('ACT 결과: 하트 표기 · 별 3개', actWin.livesLabel === '남은 하트' && actWin.stars === 3, `${actWin.livesLabel} / ${actWin.stars}`);
+
 // ---------------- 11) 콘솔 에러 ----------------
 const errs = logs.filter((l) => l.startsWith('[pageerror]') || l.startsWith('[error]'));
 check('콘솔 에러 0', errs.length === 0, errs.slice(0, 5).join(' | '));
