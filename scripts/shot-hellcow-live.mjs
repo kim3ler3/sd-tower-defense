@@ -32,7 +32,7 @@ const info = await page.evaluate(() => {
   const c = g.enemies.find((e) => e.type === 'cow');
   return { wave: document.getElementById('hud-wave')?.textContent, hp: c ? `${Math.round(c.hp)}/${c.maxHp}` : null, n: g.enemies.length };
 });
-const file = `${OUT}/18-hellcow-live-wave1.png`;
+const file = `${OUT}/${process.env.SHOT_NAME || '18-hellcow-live-wave1'}.png`;
 await page.screenshot({ path: file });
 console.log(file, JSON.stringify(info));
 await browser.close();
