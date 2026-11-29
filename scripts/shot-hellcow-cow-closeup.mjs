@@ -1,4 +1,4 @@
-// 라이브 헬카우 1단계 젖소 체력 라벨 확대 캡처 (626/626 확인용)
+// 라이브 헬카우 1단계 젖소 체력 라벨 확대 캡처 (501/501 확인용)
 import chromium from '/workspace/.tmp/pptr/node_modules/@sparticuz/chromium/build/index.js';
 import puppeteer from '/workspace/.tmp/pptr/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
 
@@ -35,8 +35,8 @@ const pos = await page.evaluate(() => {
 });
 console.log(JSON.stringify(pos));
 const { sx, sy } = pos;
-await page.screenshot({ path: `${OUT}/20-hellcow-cow-626-closeup.png`, clip: { x: Math.max(0, sx - 60), y: Math.max(0, sy - 55), width: 130, height: 100 } });
+await page.screenshot({ path: `${OUT}/20-hellcow-cow-501-closeup.png`, clip: { x: Math.max(0, sx - 60), y: Math.max(0, sy - 55), width: 130, height: 100 } });
 // 전체 화면도 한 장
-await page.screenshot({ path: `${OUT}/21-hellcow-cow-626-full.png` });
+await page.screenshot({ path: `${OUT}/21-hellcow-cow-501-full.png` });
 console.log('saved');
 await browser.close();

@@ -1,4 +1,4 @@
-// 라이브 헬카우 단계 선택 화면 캡처 (단계 배율 ×0.8 확인용)
+// 라이브 헬카우 단계 선택 화면 캡처 (단계 배율 ×0.64 확인용)
 import chromium from '/workspace/.tmp/pptr/node_modules/@sparticuz/chromium/build/index.js';
 import puppeteer from '/workspace/.tmp/pptr/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
 
