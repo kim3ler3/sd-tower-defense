@@ -431,6 +431,7 @@ const beforeBt = await page.evaluate(() => {
   return { btn: btn.textContent.replace(/\s+/g, ' ').trim(), disabled: btn.disabled, gold: window.__sdtd.account.gold(), ess: window.__sdtd.account.state().essence };
 });
 check('재료 5개·금전 1,000 이상이면 돌파 버튼 활성', beforeBt.disabled === false && beforeBt.btn.includes('1,000'), `${beforeBt.btn} / ${beforeBt.gold}G / ${beforeBt.ess}개`);
+await shot('05c-break-ready');
 await clickEl('.up-row [data-up="amazon"]');
 const bt1 = await page.evaluate(() => {
   const S = window.__sdtd;
